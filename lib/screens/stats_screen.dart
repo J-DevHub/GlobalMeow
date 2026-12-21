@@ -19,9 +19,11 @@ class StatsScreen extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
-          children: [
+        child: LCConstrainedBody(
+          maxWidth: 760,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+            children: [
             Text(
               '学习统计',
               style: TextStyle(
@@ -196,6 +198,7 @@ class StatsScreen extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

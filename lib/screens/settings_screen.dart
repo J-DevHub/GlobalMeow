@@ -124,9 +124,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
-          children: [
+        child: LCConstrainedBody(
+          maxWidth: 720,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+            children: [
             Text(
               '设置',
               style: TextStyle(
@@ -367,6 +369,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

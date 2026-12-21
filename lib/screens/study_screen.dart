@@ -203,8 +203,10 @@ class _StudyScreenState extends State<StudyScreen> {
     final progress = total <= 0 ? 0.0 : (_index / total).clamp(0.0, 1.0);
     final phonetic = state.accentId == 'en-US' ? word.phoneticUs : word.phoneticUk;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
+    return LCConstrainedBody(
+      maxWidth: 580,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
       child: Column(
         children: [
           Row(
@@ -278,6 +280,7 @@ class _StudyScreenState extends State<StudyScreen> {
               ],
             ),
         ],
+      ),
       ),
     );
   }

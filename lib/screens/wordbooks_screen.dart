@@ -24,74 +24,77 @@ class _WordbooksScreenState extends State<WordbooksScreen> {
         ? state.wordbooks
         : state.wordbooks.where((b) => b.category == _category || b.isVirtual).toList();
 
+    final cols = LCResponsive.wordbookColumns(context);
     return Scaffold(
       body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '词书库',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: p.text,
+        child: LCConstrainedBody(
+          maxWidth: 1120,
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '词书库',
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                          color: p.text,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '涵盖考试、科技、商业、金融与全球留学，支持全部随机混合',
-                      style: TextStyle(fontSize: 13, color: p.textMuted),
-                    ),
-                    const SizedBox(height: 14),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          LCChip(
-                            label: '全部',
-                            selected: _category == 'all',
-                            onTap: () => setState(() => _category = 'all'),
-                          ),
-                          const SizedBox(width: 8),
-                          LCChip(
-                            label: '考试必背',
-                            selected: _category == 'exam',
-                            onTap: () => setState(() => _category = 'exam'),
-                          ),
-                          const SizedBox(width: 8),
-                          LCChip(
-                            label: '科技 · 商业 · 金融',
-                            selected: _category == 'domain',
-                            onTap: () => setState(() => _category = 'domain'),
-                          ),
-                          const SizedBox(width: 8),
-                          LCChip(
-                            label: '留学高阶',
-                            selected: _category == 'abroad',
-                            onTap: () => setState(() => _category = 'abroad'),
-                          ),
-                        ],
+                      const SizedBox(height: 4),
+                      Text(
+                        '涵盖考试、科技、商业、金融与全球留学，支持全部随机混合',
+                        style: TextStyle(fontSize: 13, color: p.textMuted),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 14),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            LCChip(
+                              label: '全部',
+                              selected: _category == 'all',
+                              onTap: () => setState(() => _category = 'all'),
+                            ),
+                            const SizedBox(width: 8),
+                            LCChip(
+                              label: '考试必背',
+                              selected: _category == 'exam',
+                              onTap: () => setState(() => _category = 'exam'),
+                            ),
+                            const SizedBox(width: 8),
+                            LCChip(
+                              label: '科技 · 商业 · 金融',
+                              selected: _category == 'domain',
+                              onTap: () => setState(() => _category = 'domain'),
+                            ),
+                            const SizedBox(width: 8),
+                            LCChip(
+                              label: '留学高阶',
+                              selected: _category == 'abroad',
+                              onTap: () => setState(() => _category = 'abroad'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
-              sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 14,
-                  crossAxisSpacing: 14,
-                  childAspectRatio: 0.72,
-                ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
+                sliver: SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    mainAxisSpacing: 14,
+                    crossAxisSpacing: 14,
+                    childAspectRatio: 0.72,
+                  ),
                 delegate: SliverChildBuilderDelegate(
                   (ctx, i) {
                     final book = books[i];
@@ -113,6 +116,7 @@ class _WordbooksScreenState extends State<WordbooksScreen> {
               ),
             ),
           ],
+          ),
         ),
       ),
     );

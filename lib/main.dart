@@ -82,6 +82,59 @@ class _AppShellState extends State<_AppShell> {
       const SettingsScreen(),
     ];
 
+    final isTablet = LCResponsive.isTablet(context);
+
+    if (isTablet) {
+      return Scaffold(
+        body: SafeArea(
+          child: Row(
+            children: [
+              Container(
+                width: 88,
+                margin: const EdgeInsets.fromLTRB(14, 14, 6, 14),
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(GlobalMeowRadii.xxl),
+                  border: Border.all(color: p.border.withValues(alpha: 0.85), width: 1),
+                  boxShadow: !p.isDark
+                      ? [
+                          BoxShadow(
+                            color: const Color(0xFF1A2240).withValues(alpha: 0.06),
+                            blurRadius: 20,
+                            offset: const Offset(0, 6),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Column(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.asset(
+                        'assets/images/globalmeow_icon.png',
+                        width: 44,
+                        height: 44,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    _RailItem(icon: Icons.home_rounded, label: '首页', selected: _tab == 0, onTap: () => setState(() => _tab = 0)),
+                    const SizedBox(height: 10),
+                    _RailItem(icon: Icons.collections_bookmark_rounded, label: '词书', selected: _tab == 1, onTap: () => setState(() => _tab = 1)),
+                    const SizedBox(height: 10),
+                    _RailItem(icon: Icons.bar_chart_rounded, label: '统计', selected: _tab == 2, onTap: () => setState(() => _tab = 2)),
+                    const SizedBox(height: 10),
+                    _RailItem(icon: Icons.tune_rounded, label: '设置', selected: _tab == 3, onTap: () => setState(() => _tab = 3)),
+                  ],
+                ),
+              ),
+              Expanded(child: IndexedStack(index: _tab, children: pages)),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       body: IndexedStack(index: _tab, children: pages),
       bottomNavigationBar: SafeArea(
@@ -189,6 +242,56 @@ class _NavItem extends StatelessWidget {
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RailItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _RailItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = GlobalMeowPalette.of(context);
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        width: 64,
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? p.primarySoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 22, color: selected ? p.primary : p.textMuted),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                color: selected ? p.primary : p.textMuted,
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
           ],
         ),
       ),
