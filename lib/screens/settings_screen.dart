@@ -312,7 +312,7 @@ class _AudioSettingsPage extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '切卡自动播放发音',
+                      '自动朗读',
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: p.text),
                     ),
                   ),
@@ -324,7 +324,7 @@ class _AudioSettingsPage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               LCButton(
-                label: '试听当前口音',
+                label: '试听',
                 icon: Icons.volume_up_rounded,
                 variant: LCButtonVariant.secondary,
                 expanded: true,
@@ -592,7 +592,7 @@ class _AboutSettingsPageState extends State<_AboutSettingsPage> {
               ),
               const SizedBox(height: 4),
               Text(
-                'v${widget.appVersion} · 开源本地优先语言学习',
+                'v${widget.appVersion} · 一起学外语 ✨🐾',
                 style: TextStyle(fontSize: 13, color: p.textMuted),
               ),
             ],

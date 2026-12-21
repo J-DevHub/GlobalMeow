@@ -4,6 +4,7 @@ import '../design_system/design_system.dart';
 import '../domain/models.dart';
 import '../state/app_state.dart';
 import 'study_screen.dart';
+import 'word_detail_screen.dart';
 
 class WordbooksScreen extends StatefulWidget {
   const WordbooksScreen({super.key});
@@ -520,7 +521,13 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
                     padding: const EdgeInsets.all(14),
                     radius: GlobalMeowRadii.lg,
                     elevated: false,
-                    onTap: () => _showWordSheet(context, w, state),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => WordDetailScreen(word: w),
+                        ),
+                      );
+                    },
                     child: Row(
                       children: [
                         Expanded(
@@ -571,108 +578,6 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
               ),
             ),
         ],
-      ),
-    );
-  }
-
-  void _showWordSheet(BuildContext context, WordEntry word, AppState state) {
-    final p = GlobalMeowPalette.of(context);
-    showLCBottomSheet<void>(
-      context: context,
-      builder: (_) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 6, 22, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        word.headword,
-                        style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.text),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${state.accentId == 'en-US' ? word.phoneticUs : word.phoneticUk}  ·  ${word.partOfSpeech}',
-                        style: TextStyle(fontSize: 13, color: p.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                LCIconButton(
-                  icon: Icons.volume_up_rounded,
-                  backgroundColor: p.primarySoft,
-                  iconColor: p.primary,
-                  onPressed: () => state.audio.speak(word.headword),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              word.meaningZh,
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: p.text),
-            ),
-            if (word.definitionEn.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(word.definitionEn, style: TextStyle(fontSize: 13, color: p.textSecondary)),
-            ],
-            if (word.examples.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text('例句', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.text)),
-              const SizedBox(height: 8),
-              ...word.examples.map(
-                (ex) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: p.surfaceAlt,
-                      borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(ex.sentence, style: TextStyle(fontSize: 13, color: p.text)),
-                        const SizedBox(height: 4),
-                        Text(ex.translationZh, style: TextStyle(fontSize: 12, color: p.textSecondary)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            if (word.relatedWords.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text('相关与相似词汇', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.text)),
-              const SizedBox(height: 8),
-              ...word.relatedWords.map(
-                (r) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      LCBadge(text: r.relationLabel, color: p.primary),
-                      const SizedBox(width: 8),
-                      Text(
-                        r.term,
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.text),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          r.noteZh,
-                          style: TextStyle(fontSize: 12, color: p.textSecondary),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
       ),
     );
   }

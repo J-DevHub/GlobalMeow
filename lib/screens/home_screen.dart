@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../design_system/design_system.dart';
 import '../domain/models.dart';
 import '../state/app_state.dart';
+import 'dictionary_search_screen.dart';
 import 'study_screen.dart';
 import 'wordbooks_screen.dart';
 
@@ -86,7 +87,42 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
 
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
+
+            // Global dictionary search bar
+            GestureDetector(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const DictionarySearchScreen(),
+                  ),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
+                  border: Border.all(color: p.border, width: 1),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.search_rounded, size: 19, color: p.textMuted),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '搜索整个词库（英文 / 中文释义）',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13.5, color: p.textMuted),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 14),
 
             // Hero today goal card
             LCCard(
@@ -366,7 +402,7 @@ class HomeScreen extends StatelessWidget {
                     icon: Icons.volume_up_rounded,
                     backgroundColor: p.primarySoft,
                     iconColor: p.primary,
-                    tooltip: '试听当前口音',
+                    tooltip: '试听',
                     onPressed: () {
                       state.audio.speak('Welcome to GlobalMeow, enjoy learning English.');
                     },

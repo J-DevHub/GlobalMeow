@@ -174,7 +174,7 @@ class GlobalMeowDatabase {
         id: allMixBookId,
         langCode: 'en',
         category: 'mix',
-        title: hasCustomMix ? '自定义融合混合' : '全部随机混合',
+        title: hasCustomMix ? '自定义融合词书' : '全部随机混合',
         subtitle: hasCustomMix
             ? '已选 ${mixBookIds.length} 本词书 · 去重盲抽'
             : '全部 ${rows.length} 本 · 跨分类盲抽',
@@ -442,6 +442,34 @@ class GlobalMeowDatabase {
                     ''',
                 query.trim().isEmpty ? [wordbookId, limit] : [wordbookId, q, q, limit],
               );
+
+    return _hydrateWords(database, rows);
+  }
+
+  /// Searches the entire 100k-word dictionary by English headword or Chinese meaning.
+  /// Ranks exact matches first, then prefix matches, then substring matches by frequency.
+  Future<List<WordEntry>> searchDictionary(String query, {int limit = 60}) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const [];
+    final database = await db;
+    final lower = trimmed.toLowerCase();
+    final prefix = '$trimmed%';
+    final contains = '%$trimmed%';
+
+    final rows = await database.rawQuery('''
+      SELECT * FROM dict.words
+      WHERE headword LIKE ? OR meaning_zh LIKE ?
+      ORDER BY
+        CASE
+          WHEN LOWER(headword) = ? THEN 0
+          WHEN headword LIKE ? THEN 1
+          WHEN meaning_zh LIKE ? THEN 2
+          ELSE 3
+        END,
+        CASE WHEN frequency_rank > 0 THEN frequency_rank ELSE 999999 END ASC,
+        LENGTH(headword) ASC
+      LIMIT ?
+    ''', [contains, contains, lower, prefix, contains, limit]);
 
     return _hydrateWords(database, rows);
   }

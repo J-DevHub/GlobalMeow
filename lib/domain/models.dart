@@ -218,7 +218,6 @@ class AccentOption {
       locale: 'en-GB',
       pitch: 0.94,
       rateOffset: -0.04,
-      note: '优先匹配设备苏格兰声线',
     ),
     AccentOption(
       id: 'en-IN',
@@ -240,7 +239,6 @@ class AccentOption {
       nativeLabel: 'Japanese-accented',
       flag: '🇯🇵',
       locale: 'ja-JP',
-      note: '使用日语语音模拟日式英语',
     ),
     AccentOption(
       id: 'en-IE',
