@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-class LangCatRadii {
+class GlobalMeowRadii {
   static const double sm = 12;
   static const double md = 16;
   static const double lg = 20;
@@ -9,7 +9,7 @@ class LangCatRadii {
   static const double pill = 999;
 }
 
-class LangCatColors {
+class GlobalMeowColors {
   // Brand Indigo-Iris
   static const Color primary = Color(0xFF5B6AF0);
   static const Color primaryDark = Color(0xFF4756D9);
@@ -52,7 +52,7 @@ class LangCatColors {
   static const Color darkTextMuted = Color(0xFF6C7385);
 }
 
-class LangCatPalette {
+class GlobalMeowPalette {
   final bool isDark;
   final Color bg;
   final Color surface;
@@ -64,7 +64,7 @@ class LangCatPalette {
   final Color primary;
   final Color primarySoft;
 
-  const LangCatPalette._({
+  const GlobalMeowPalette._({
     required this.isDark,
     required this.bg,
     required this.surface,
@@ -77,50 +77,50 @@ class LangCatPalette {
     required this.primarySoft,
   });
 
-  static LangCatPalette of(BuildContext context) {
+  static GlobalMeowPalette of(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return dark ? darkPalette : lightPalette;
   }
 
-  static const lightPalette = LangCatPalette._(
+  static const lightPalette = GlobalMeowPalette._(
     isDark: false,
-    bg: LangCatColors.lightBg,
-    surface: LangCatColors.lightSurface,
-    surfaceAlt: LangCatColors.lightSurfaceAlt,
-    border: LangCatColors.lightBorder,
-    text: LangCatColors.lightText,
-    textSecondary: LangCatColors.lightTextSecondary,
-    textMuted: LangCatColors.lightTextMuted,
-    primary: LangCatColors.primary,
-    primarySoft: LangCatColors.primarySoft,
+    bg: GlobalMeowColors.lightBg,
+    surface: GlobalMeowColors.lightSurface,
+    surfaceAlt: GlobalMeowColors.lightSurfaceAlt,
+    border: GlobalMeowColors.lightBorder,
+    text: GlobalMeowColors.lightText,
+    textSecondary: GlobalMeowColors.lightTextSecondary,
+    textMuted: GlobalMeowColors.lightTextMuted,
+    primary: GlobalMeowColors.primary,
+    primarySoft: GlobalMeowColors.primarySoft,
   );
 
-  static const darkPalette = LangCatPalette._(
+  static const darkPalette = GlobalMeowPalette._(
     isDark: true,
-    bg: LangCatColors.darkBg,
-    surface: LangCatColors.darkSurface,
-    surfaceAlt: LangCatColors.darkSurfaceAlt,
-    border: LangCatColors.darkBorder,
-    text: LangCatColors.darkText,
-    textSecondary: LangCatColors.darkTextSecondary,
-    textMuted: LangCatColors.darkTextMuted,
+    bg: GlobalMeowColors.darkBg,
+    surface: GlobalMeowColors.darkSurface,
+    surfaceAlt: GlobalMeowColors.darkSurfaceAlt,
+    border: GlobalMeowColors.darkBorder,
+    text: GlobalMeowColors.darkText,
+    textSecondary: GlobalMeowColors.darkTextSecondary,
+    textMuted: GlobalMeowColors.darkTextMuted,
     primary: Color(0xFF7B87F5),
-    primarySoft: LangCatColors.primarySoftDark,
+    primarySoft: GlobalMeowColors.primarySoftDark,
   );
 }
 
-class LangCatTheme {
+class GlobalMeowTheme {
   static ThemeData light() {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: LangCatColors.primary,
+        seedColor: GlobalMeowColors.primary,
         brightness: Brightness.light,
-        primary: LangCatColors.primary,
-        surface: LangCatColors.lightSurface,
+        primary: GlobalMeowColors.primary,
+        surface: GlobalMeowColors.lightSurface,
       ),
-      scaffoldBackgroundColor: LangCatColors.lightBg,
+      scaffoldBackgroundColor: GlobalMeowColors.lightBg,
       splashFactory: InkSparkle.splashFactory,
     );
     return base.copyWith(
@@ -130,29 +130,29 @@ class LangCatTheme {
         elevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          color: LangCatColors.lightText,
+          color: GlobalMeowColors.lightText,
           fontSize: 22,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.4,
         ),
-        iconTheme: IconThemeData(color: LangCatColors.lightText),
+        iconTheme: IconThemeData(color: GlobalMeowColors.lightText),
       ),
       dividerTheme: const DividerThemeData(
-        color: LangCatColors.lightBorder,
+        color: GlobalMeowColors.lightBorder,
         thickness: 1,
         space: 1,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: LangCatColors.lightText,
+        backgroundColor: GlobalMeowColors.lightText,
         contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(LangCatRadii.md),
+          borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
         ),
       ),
       textTheme: base.textTheme.apply(
-        bodyColor: LangCatColors.lightText,
-        displayColor: LangCatColors.lightText,
+        bodyColor: GlobalMeowColors.lightText,
+        displayColor: GlobalMeowColors.lightText,
       ),
     );
   }
@@ -162,12 +162,12 @@ class LangCatTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: LangCatColors.primary,
+        seedColor: GlobalMeowColors.primary,
         brightness: Brightness.dark,
         primary: const Color(0xFF7B87F5),
-        surface: LangCatColors.darkSurface,
+        surface: GlobalMeowColors.darkSurface,
       ),
-      scaffoldBackgroundColor: LangCatColors.darkBg,
+      scaffoldBackgroundColor: GlobalMeowColors.darkBg,
       splashFactory: InkSparkle.splashFactory,
     );
     return base.copyWith(
@@ -177,32 +177,32 @@ class LangCatTheme {
         elevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          color: LangCatColors.darkText,
+          color: GlobalMeowColors.darkText,
           fontSize: 22,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.4,
         ),
-        iconTheme: IconThemeData(color: LangCatColors.darkText),
+        iconTheme: IconThemeData(color: GlobalMeowColors.darkText),
       ),
       dividerTheme: const DividerThemeData(
-        color: LangCatColors.darkBorder,
+        color: GlobalMeowColors.darkBorder,
         thickness: 1,
         space: 1,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: LangCatColors.darkSurfaceAlt,
+        backgroundColor: GlobalMeowColors.darkSurfaceAlt,
         contentTextStyle: const TextStyle(
-          color: LangCatColors.darkText,
+          color: GlobalMeowColors.darkText,
           fontSize: 14,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(LangCatRadii.md),
+          borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
         ),
       ),
       textTheme: base.textTheme.apply(
-        bodyColor: LangCatColors.darkText,
-        displayColor: LangCatColors.darkText,
+        bodyColor: GlobalMeowColors.darkText,
+        displayColor: GlobalMeowColors.darkText,
       ),
     );
   }

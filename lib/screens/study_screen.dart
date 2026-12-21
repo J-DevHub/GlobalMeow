@@ -74,14 +74,14 @@ class _StudyScreenState extends State<StudyScreen> {
     }
   }
 
-  Color _relationColor(String type, LangCatPalette p) {
+  Color _relationColor(String type, GlobalMeowPalette p) {
     switch (type) {
       case 'synonym':
-        return LangCatColors.good;
+        return GlobalMeowColors.good;
       case 'antonym':
-        return LangCatColors.again;
+        return GlobalMeowColors.again;
       case 'similar_form':
-        return LangCatColors.hard;
+        return GlobalMeowColors.hard;
       default:
         return p.primary;
     }
@@ -89,7 +89,7 @@ class _StudyScreenState extends State<StudyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     final state = context.watch<AppState>();
     final isDone = !_loading && _index >= _queue.length;
 
@@ -150,7 +150,7 @@ class _StudyScreenState extends State<StudyScreen> {
     );
   }
 
-  Widget _buildDoneState(BuildContext context, LangCatPalette p) {
+  Widget _buildDoneState(BuildContext context, GlobalMeowPalette p) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
@@ -160,7 +160,7 @@ class _StudyScreenState extends State<StudyScreen> {
             ClipRRect(
               borderRadius: BorderRadius.circular(24),
               child: Image.asset(
-                'assets/images/langcat_icon.png',
+                'assets/images/globalmeow_icon.png',
                 width: 88,
                 height: 88,
                 fit: BoxFit.cover,
@@ -195,7 +195,7 @@ class _StudyScreenState extends State<StudyScreen> {
     );
   }
 
-  Widget _buildCardSession(BuildContext context, LangCatPalette p, AppState state) {
+  Widget _buildCardSession(BuildContext context, GlobalMeowPalette p, AppState state) {
     final word = _queue[_index];
     final card = word.card ?? FsrsCard.initial(word.id);
     final previews = state.fsrs.previewLabels(card);
@@ -247,32 +247,32 @@ class _StudyScreenState extends State<StudyScreen> {
                 LCRatingButton(
                   label: '忘了',
                   intervalText: previews[FsrsRating.again]!,
-                  color: LangCatColors.again,
-                  softColor: p.isDark ? LangCatColors.againSoftDark : LangCatColors.againSoft,
+                  color: GlobalMeowColors.again,
+                  softColor: p.isDark ? GlobalMeowColors.againSoftDark : GlobalMeowColors.againSoft,
                   onTap: () => _rate(FsrsRating.again),
                 ),
                 const SizedBox(width: 8),
                 LCRatingButton(
                   label: '模糊',
                   intervalText: previews[FsrsRating.hard]!,
-                  color: LangCatColors.hard,
-                  softColor: p.isDark ? LangCatColors.hardSoftDark : LangCatColors.hardSoft,
+                  color: GlobalMeowColors.hard,
+                  softColor: p.isDark ? GlobalMeowColors.hardSoftDark : GlobalMeowColors.hardSoft,
                   onTap: () => _rate(FsrsRating.hard),
                 ),
                 const SizedBox(width: 8),
                 LCRatingButton(
                   label: '认识',
                   intervalText: previews[FsrsRating.good]!,
-                  color: LangCatColors.good,
-                  softColor: p.isDark ? LangCatColors.goodSoftDark : LangCatColors.goodSoft,
+                  color: GlobalMeowColors.good,
+                  softColor: p.isDark ? GlobalMeowColors.goodSoftDark : GlobalMeowColors.goodSoft,
                   onTap: () => _rate(FsrsRating.good),
                 ),
                 const SizedBox(width: 8),
                 LCRatingButton(
                   label: '太简单',
                   intervalText: previews[FsrsRating.easy]!,
-                  color: LangCatColors.easy,
-                  softColor: p.isDark ? LangCatColors.easySoftDark : LangCatColors.easySoft,
+                  color: GlobalMeowColors.easy,
+                  softColor: p.isDark ? GlobalMeowColors.easySoftDark : GlobalMeowColors.easySoft,
                   onTap: () => _rate(FsrsRating.easy),
                 ),
               ],
@@ -283,21 +283,21 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   Widget _buildFrontCard(
-    LangCatPalette p,
+    GlobalMeowPalette p,
     AppState state,
     WordEntry word,
     String phonetic,
   ) {
     return LCCard(
       padding: const EdgeInsets.all(28),
-      radius: LangCatRadii.xxl,
+      radius: GlobalMeowRadii.xxl,
       child: Column(
         children: [
           Row(
             children: [
               LCBadge(
                 text: word.card == null ? '新词' : '复习',
-                color: word.card == null ? p.primary : LangCatColors.hard,
+                color: word.card == null ? p.primary : GlobalMeowColors.hard,
               ),
               const Spacer(),
               Text(
@@ -345,14 +345,14 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   Widget _buildBackCard(
-    LangCatPalette p,
+    GlobalMeowPalette p,
     AppState state,
     WordEntry word,
     String phonetic,
   ) {
     return LCCard(
       padding: const EdgeInsets.all(22),
-      radius: LangCatRadii.xxl,
+      radius: GlobalMeowRadii.xxl,
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -394,7 +394,7 @@ class _StudyScreenState extends State<StudyScreen> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: p.primarySoft,
-                borderRadius: BorderRadius.circular(LangCatRadii.lg),
+                borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -431,7 +431,7 @@ class _StudyScreenState extends State<StudyScreen> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: p.surfaceAlt,
-                      borderRadius: BorderRadius.circular(LangCatRadii.md),
+                      borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,

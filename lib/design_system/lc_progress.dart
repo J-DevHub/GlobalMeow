@@ -19,7 +19,7 @@ class LCProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     final clamped = value.clamp(0.0, 1.0);
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -28,7 +28,7 @@ class LCProgressBar extends StatelessWidget {
           width: double.infinity,
           decoration: BoxDecoration(
             color: trackColor ?? p.surfaceAlt,
-            borderRadius: BorderRadius.circular(LangCatRadii.pill),
+            borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
           ),
           alignment: Alignment.centerLeft,
           child: AnimatedContainer(
@@ -38,7 +38,7 @@ class LCProgressBar extends StatelessWidget {
             width: constraints.maxWidth * clamped,
             decoration: BoxDecoration(
               color: color ?? p.primary,
-              borderRadius: BorderRadius.circular(LangCatRadii.pill),
+              borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
             ),
           ),
         );
@@ -67,7 +67,7 @@ class LCProgressRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     return SizedBox(
       width: size,
       height: size,
@@ -155,7 +155,7 @@ class LCSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     return GestureDetector(
       onTap: () {
         HapticFeedback.selectionClick();
@@ -169,7 +169,7 @@ class LCSwitch extends StatelessWidget {
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
           color: value ? p.primary : p.border,
-          borderRadius: BorderRadius.circular(LangCatRadii.pill),
+          borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
         ),
         child: AnimatedAlign(
           duration: const Duration(milliseconds: 200),

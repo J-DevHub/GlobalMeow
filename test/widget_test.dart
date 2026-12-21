@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:langcat/domain/fsrs.dart';
-import 'package:langcat/domain/models.dart';
-import 'package:langcat/services/updater_service.dart';
+import 'package:globalmeow/domain/fsrs.dart';
+import 'package:globalmeow/domain/models.dart';
+import 'package:globalmeow/services/updater_service.dart';
 
 void main() {
   group('FsrsEngine', () {
@@ -70,7 +70,7 @@ void main() {
         expect((b['word_count'] as int), greaterThanOrEqualTo(2000), reason: 'Too few words: ${b['id']}');
       }
       expect(File('assets/covers/allmix.jpg').existsSync(), isTrue);
-      expect(File('assets/images/langcat_icon.png').existsSync(), isTrue);
+      expect(File('assets/images/globalmeow_icon.png').existsSync(), isTrue);
     });
   });
 }

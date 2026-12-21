@@ -13,7 +13,7 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     final state = context.watch<AppState>();
     final summary = state.summary;
     final activeBook = state.activeWordbook;
@@ -36,7 +36,7 @@ class HomeScreen extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Image.asset(
-                    'assets/images/langcat_icon.png',
+                    'assets/images/globalmeow_icon.png',
                     width: 40,
                     height: 40,
                     fit: BoxFit.cover,
@@ -48,16 +48,16 @@ class HomeScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'LangCat',
+                        '歪果喵',
                         style: TextStyle(
-                          fontSize: 20,
+                          fontSize: 21,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: -0.4,
+                          letterSpacing: -0.3,
                           color: p.text,
                         ),
                       ),
                       Text(
-                        '坚持一点点，记忆自然生长',
+                        'GlobalMeow · 坚持一点点，记忆自然生长',
                         style: TextStyle(fontSize: 12, color: p.textMuted),
                       ),
                     ],
@@ -133,7 +133,7 @@ class HomeScreen extends StatelessWidget {
                               children: [
                                 LCBadge(
                                   text: '🔥 连续 ${summary?.streakDays ?? 0} 天',
-                                  color: LangCatColors.hard,
+                                  color: GlobalMeowColors.hard,
                                 ),
                                 const SizedBox(width: 6),
                                 if (estMins > 0)
@@ -254,13 +254,13 @@ class HomeScreen extends StatelessWidget {
                 _MiniStatCard(
                   label: '待复习',
                   value: '${summary?.dueWords ?? 0}',
-                  color: LangCatColors.hard,
+                  color: GlobalMeowColors.hard,
                 ),
                 const SizedBox(width: 10),
                 _MiniStatCard(
                   label: '已掌握',
                   value: '${summary?.masteredWords ?? 0}',
-                  color: LangCatColors.good,
+                  color: GlobalMeowColors.good,
                 ),
                 const SizedBox(width: 10),
                 _MiniStatCard(
@@ -359,7 +359,7 @@ class HomeScreen extends StatelessWidget {
                     iconColor: p.primary,
                     tooltip: '试听当前口音',
                     onPressed: () {
-                      state.audio.speak('Welcome to LangCat, enjoy learning English.');
+                      state.audio.speak('Welcome to GlobalMeow, enjoy learning English.');
                     },
                   ),
                 ],
@@ -385,11 +385,11 @@ class _MiniStatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     return Expanded(
       child: LCCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        radius: LangCatRadii.lg,
+        radius: GlobalMeowRadii.lg,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -430,13 +430,13 @@ class _CoverCarouselCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     return GestureDetector(
       onTap: onTap,
       child: Container(
         width: 148,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(LangCatRadii.xl),
+          borderRadius: BorderRadius.circular(GlobalMeowRadii.xl),
           border: isCurrent
               ? Border.all(color: p.primary, width: 2)
               : Border.all(color: p.border.withValues(alpha: 0.6), width: 1),
@@ -451,7 +451,7 @@ class _CoverCarouselCard extends StatelessWidget {
               : null,
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(LangCatRadii.xl - 1),
+          borderRadius: BorderRadius.circular(GlobalMeowRadii.xl - 1),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -477,7 +477,7 @@ class _CoverCarouselCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.36),
-                    borderRadius: BorderRadius.circular(LangCatRadii.pill),
+                    borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
                   ),
                   child: Text(
                     book.levelTag,

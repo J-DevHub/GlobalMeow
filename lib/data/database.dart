@@ -6,8 +6,8 @@ import 'package:sqflite/sqflite.dart';
 import '../domain/fsrs.dart';
 import '../domain/models.dart';
 
-class LangCatDatabase {
-  static const String _dbName = 'langcat.db';
+class GlobalMeowDatabase {
+  static const String _dbName = 'globalmeow.db';
   static const int _dbVersion = 2;
   static const String allMixBookId = 'allmix';
 
@@ -667,7 +667,7 @@ class LangCatDatabase {
     final cards = await database.query('fsrs_cards');
     final stats = await database.query('daily_stats');
     return const JsonEncoder.withIndent('  ').convert({
-      'app': 'LangCat',
+      'app': 'GlobalMeow',
       'exported_at': DateTime.now().toIso8601String(),
       'fsrs_cards': cards,
       'daily_stats': stats,

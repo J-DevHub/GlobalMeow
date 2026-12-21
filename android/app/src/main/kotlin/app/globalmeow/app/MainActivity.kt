@@ -1,4 +1,4 @@
-package app.langcat.langcat
+package app.globalmeow.app
 
 import android.content.Intent
 import androidx.core.content.FileProvider
@@ -13,8 +13,8 @@ import java.net.URL
 
 class MainActivity : FlutterActivity() {
     companion object {
-        private const val UPDATER_METHOD_CHANNEL = "app.langcat/updater"
-        private const val UPDATER_PROGRESS_CHANNEL = "app.langcat/updater_progress"
+        private const val UPDATER_METHOD_CHANNEL = "app.globalmeow/updater"
+        private const val UPDATER_PROGRESS_CHANNEL = "app.globalmeow/updater_progress"
     }
 
     @Volatile
@@ -77,7 +77,7 @@ class MainActivity : FlutterActivity() {
                         instanceFollowRedirects = true
                         connectTimeout = 20_000
                         readTimeout = 60_000
-                        setRequestProperty("User-Agent", "LangCat-Android-Updater")
+                        setRequestProperty("User-Agent", "GlobalMeow-Android-Updater")
                     }
                     val code = conn.responseCode
                     if (code in 301..308) {
@@ -99,7 +99,7 @@ class MainActivity : FlutterActivity() {
                 }
 
                 val total = conn.contentLengthLong
-                val outFile = File(cacheDir, "langcat-update.apk")
+                val outFile = File(cacheDir, "globalmeow-update.apk")
                 if (outFile.exists()) {
                     outFile.delete()
                 }

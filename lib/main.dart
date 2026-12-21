@@ -16,23 +16,23 @@ void main() {
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppState()..init(),
-      child: const LangCatApp(),
+      child: const GlobalMeowApp(),
     ),
   );
 }
 
-class LangCatApp extends StatelessWidget {
-  const LangCatApp({super.key});
+class GlobalMeowApp extends StatelessWidget {
+  const GlobalMeowApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     final themeMode = context.select<AppState, ThemeMode>((s) => s.themeMode);
     return MaterialApp(
-      title: 'LangCat',
+      title: '歪果喵',
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
-      theme: LangCatTheme.light(),
-      darkTheme: LangCatTheme.dark(),
+      theme: GlobalMeowTheme.light(),
+      darkTheme: GlobalMeowTheme.dark(),
       home: const _AppShell(),
     );
   }
@@ -51,7 +51,7 @@ class _AppShellState extends State<_AppShell> {
   @override
   Widget build(BuildContext context) {
     final ready = context.select<AppState, bool>((s) => s.ready);
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
 
     if (!ready) {
       return Scaffold(
@@ -62,7 +62,7 @@ class _AppShellState extends State<_AppShell> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(24),
                 child: Image.asset(
-                  'assets/images/langcat_icon.png',
+                  'assets/images/globalmeow_icon.png',
                   width: 82,
                   height: 82,
                 ),
@@ -91,7 +91,7 @@ class _AppShellState extends State<_AppShell> {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           decoration: BoxDecoration(
             color: p.surface,
-            borderRadius: BorderRadius.circular(LangCatRadii.pill),
+            borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
             border: Border.all(color: p.border.withValues(alpha: 0.85), width: 1),
             boxShadow: !p.isDark
                 ? [
@@ -153,7 +153,7 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     return GestureDetector(
       onTap: () {
         HapticFeedback.selectionClick();
@@ -168,7 +168,7 @@ class _NavItem extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: selected ? p.primarySoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(LangCatRadii.pill),
+          borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

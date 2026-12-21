@@ -17,7 +17,7 @@ class _WordbooksScreenState extends State<WordbooksScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     final state = context.watch<AppState>();
 
     final books = _category == 'all'
@@ -132,12 +132,12 @@ class _WordbookGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     return GestureDetector(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(LangCatRadii.xl),
+          borderRadius: BorderRadius.circular(GlobalMeowRadii.xl),
           border: isActive
               ? Border.all(color: p.primary, width: 2.2)
               : Border.all(color: p.border.withValues(alpha: 0.65), width: 1),
@@ -152,7 +152,7 @@ class _WordbookGridCard extends StatelessWidget {
               : null,
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(LangCatRadii.xl - 1),
+          borderRadius: BorderRadius.circular(GlobalMeowRadii.xl - 1),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -181,7 +181,7 @@ class _WordbookGridCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.36),
-                        borderRadius: BorderRadius.circular(LangCatRadii.pill),
+                        borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
                       ),
                       child: Text(
                         book.levelTag,
@@ -198,7 +198,7 @@ class _WordbookGridCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: p.primary,
-                          borderRadius: BorderRadius.circular(LangCatRadii.pill),
+                          borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
                         ),
                         child: const Text(
                           '当前',
@@ -314,7 +314,7 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     final state = context.watch<AppState>();
     final isCurrent = state.activeBookId == widget.book.id;
 
@@ -353,7 +353,7 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.22),
-                            borderRadius: BorderRadius.circular(LangCatRadii.pill),
+                            borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
                           ),
                           child: Text(
                             '${widget.book.levelTag} · ${widget.book.wordCount} 词',
@@ -444,11 +444,11 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
                       fillColor: p.surface,
                       contentPadding: const EdgeInsets.symmetric(vertical: 12),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(LangCatRadii.md),
+                        borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
                         borderSide: BorderSide(color: p.border),
                       ),
                       enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(LangCatRadii.md),
+                        borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
                         borderSide: BorderSide(color: p.border),
                       ),
                     ),
@@ -471,7 +471,7 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
                   final w = _words[i];
                   return LCCard(
                     padding: const EdgeInsets.all(14),
-                    radius: LangCatRadii.lg,
+                    radius: GlobalMeowRadii.lg,
                     elevated: false,
                     onTap: () => _showWordSheet(context, w, state),
                     child: Row(
@@ -510,7 +510,7 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
                         if (w.card?.isMastered ?? false)
                           const Padding(
                             padding: EdgeInsets.only(right: 6),
-                            child: LCBadge(text: '已掌握', color: LangCatColors.good),
+                            child: LCBadge(text: '已掌握', color: GlobalMeowColors.good),
                           ),
                         LCIconButton(
                           icon: Icons.volume_up_rounded,
@@ -529,7 +529,7 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
   }
 
   void _showWordSheet(BuildContext context, WordEntry word, AppState state) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     showLCBottomSheet<void>(
       context: context,
       builder: (_) => SingleChildScrollView(
@@ -583,7 +583,7 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: p.surfaceAlt,
-                      borderRadius: BorderRadius.circular(LangCatRadii.md),
+                      borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

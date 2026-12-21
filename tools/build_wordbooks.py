@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-LangCat Wordbook Data Pipeline
+GlobalMeow Wordbook Data Pipeline
 
 Converts open-source dictionary / wordbook sources (e.g., kajweb/dict JSON lines
-or ECDICT CSV) into LangCat's local-first wordbook bundle format
+or ECDICT CSV) into GlobalMeow's local-first wordbook bundle format
 (assets/data/wordbooks_en.json).
 
 Usage:
@@ -77,7 +77,7 @@ def parse_kajweb_line(line: str, book_id: str, lang: str = "en") -> dict | None:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build LangCat wordbook JSON bundle")
+    parser = argparse.ArgumentParser(description="Build GlobalMeow wordbook JSON bundle")
     parser.add_argument("--input", required=True, help="Input JSONL file (kajweb/dict format)")
     parser.add_argument("--book-id", required=True, help="Target wordbook id")
     parser.add_argument("--title", required=True, help="Wordbook title")

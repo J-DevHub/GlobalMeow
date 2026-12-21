@@ -1,4 +1,4 @@
-name: Release LangCat Android
+name: Release GlobalMeow Android
 
 on:
   push:
@@ -64,7 +64,7 @@ jobs:
         run: |
           flutter build apk --release \
             --dart-define=ENABLE_SELF_UPDATE=true \
-            --dart-define=GITHUB_REPO=666zhaobo666/LangCat
+            --dart-define=GITHUB_REPO=666zhaobo666/GlobalMeow
 
       - name: Sign Release APK
         id: sign
@@ -80,11 +80,11 @@ jobs:
           APK_RAW="build/app/outputs/flutter-apk/app-release.apk"
 
           TAG="${{ steps.meta.outputs.tag }}"
-          OUT_APK="LangCat_${TAG}_android.apk"
+          OUT_APK="GlobalMeow_${TAG}_android.apk"
 
-          KS_PATH="/tmp/langcat-release.keystore"
-          KS_PASS="${ANDROID_KEYSTORE_PASSWORD:-langcat-android-sign-2026}"
-          KS_ALIAS="${ANDROID_KEY_ALIAS:-langcat}"
+          KS_PATH="/tmp/globalmeow-release.keystore"
+          KS_PASS="${ANDROID_KEYSTORE_PASSWORD:-globalmeow-android-sign-2026}"
+          KS_ALIAS="${ANDROID_KEY_ALIAS:-globalmeow}"
 
           if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS_PATH"
@@ -94,17 +94,17 @@ jobs:
             keytool -genkeypair -v -storetype PKCS12 \
               -keystore "$KS_PATH" -storepass "$KS_PASS" -keypass "$KS_PASS" \
               -alias "$KS_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=LangCat, OU=Mobile, O=LangCat, L=Shanghai, S=Shanghai, C=CN"
+              -dname "CN=GlobalMeow, OU=Mobile, O=GlobalMeow, L=Shanghai, S=Shanghai, C=CN"
           fi
 
-          "$BUILD_TOOLS/zipalign" -p -f 4 "$APK_RAW" "/tmp/langcat-aligned.apk"
+          "$BUILD_TOOLS/zipalign" -p -f 4 "$APK_RAW" "/tmp/globalmeow-aligned.apk"
           "$BUILD_TOOLS/apksigner" sign \
             --ks "$KS_PATH" \
             --ks-pass "pass:$KS_PASS" \
             --ks-key-alias "$KS_ALIAS" \
             --key-pass "pass:$KS_PASS" \
             --out "$OUT_APK" \
-            "/tmp/langcat-aligned.apk"
+            "/tmp/globalmeow-aligned.apk"
           "$BUILD_TOOLS/apksigner" verify "$OUT_APK"
 
           echo "apk=${OUT_APK}" >> "$GITHUB_OUTPUT"
@@ -122,6 +122,6 @@ jobs:
             gh release upload "$TAG" "$APK" --clobber
           else
             gh release create "$TAG" "$APK" \
-              --title "LangCat $TAG" \
+              --title "GlobalMeow $TAG" \
               --generate-notes
           fi

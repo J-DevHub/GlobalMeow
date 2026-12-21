@@ -23,7 +23,7 @@ class LCButton extends StatefulWidget {
     this.expanded = false,
     this.loading = false,
     this.padding,
-    this.radius = LangCatRadii.pill,
+    this.radius = GlobalMeowRadii.pill,
   });
 
   @override
@@ -35,7 +35,7 @@ class _LCButtonState extends State<LCButton> {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     final enabled = widget.onPressed != null && !widget.loading;
 
     Color bg;
@@ -57,8 +57,8 @@ class _LCButtonState extends State<LCButton> {
         border = BorderSide(color: p.border, width: 1);
         break;
       case LCButtonVariant.danger:
-        bg = p.isDark ? LangCatColors.againSoftDark : LangCatColors.againSoft;
-        fg = LangCatColors.again;
+        bg = p.isDark ? GlobalMeowColors.againSoftDark : GlobalMeowColors.againSoft;
+        fg = GlobalMeowColors.again;
         break;
     }
 
@@ -161,7 +161,7 @@ class LCIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     final btn = Material(
       color: backgroundColor ?? p.surfaceAlt,
       shape: const CircleBorder(),
@@ -229,7 +229,7 @@ class _LCRatingButtonState extends State<LCRatingButton> {
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
             decoration: BoxDecoration(
               color: widget.softColor,
-              borderRadius: BorderRadius.circular(LangCatRadii.lg),
+              borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
               border: Border.all(
                 color: widget.color.withValues(alpha: 0.22),
                 width: 1,

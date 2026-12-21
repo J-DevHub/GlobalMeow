@@ -1,4 +1,4 @@
-# LangCat 🐱
+# 歪果喵 (GlobalMeow) 🐱
 
 **Open-source, local-first language learning app with multi-accent audio and FSRS spaced repetition.**
 
@@ -35,7 +35,7 @@ flutter build apk --release --dart-define=ENABLE_SELF_UPDATE=true
 
 ### 词库扩展脚本
 
-可使用 `tools/build_wordbooks.py` 将开源词库（如 `kajweb/dict` JSONL 格式）转换为 LangCat 标准格式：
+可使用 `tools/build_wordbooks.py` 将开源词库（如 `kajweb/dict` JSONL 格式）转换为 GlobalMeow 标准格式：
 
 ```bash
 python3 tools/build_wordbooks.py \
@@ -69,7 +69,7 @@ lib/
 assets/
   covers/           # 12 张词书专属封面插画
   data/             # 内置英语词库 JSON
-  images/           # LangCat 应用图标
+  images/           # GlobalMeow 应用图标
 tools/
   build_wordbooks.py
 ```

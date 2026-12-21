@@ -7,14 +7,14 @@ Future<T?> showLCBottomSheet<T>({
   required WidgetBuilder builder,
   bool isScrollControlled = true,
 }) {
-  final p = LangCatPalette.of(context);
+  final p = GlobalMeowPalette.of(context);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
     backgroundColor: p.surface,
     barrierColor: Colors.black.withValues(alpha: p.isDark ? 0.55 : 0.35),
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(LangCatRadii.xxl)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(GlobalMeowRadii.xxl)),
     ),
     builder: (ctx) => SafeArea(
       top: false,
@@ -31,7 +31,7 @@ Future<T?> showLCBottomSheet<T>({
               height: 4,
               decoration: BoxDecoration(
                 color: p.border,
-                borderRadius: BorderRadius.circular(LangCatRadii.pill),
+                borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
               ),
             ),
             const SizedBox(height: 8),
@@ -48,7 +48,7 @@ Future<T?> showLCDialog<T>({
   required Widget child,
   bool barrierDismissible = true,
 }) {
-  final p = LangCatPalette.of(context);
+  final p = GlobalMeowPalette.of(context);
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
@@ -58,7 +58,7 @@ Future<T?> showLCDialog<T>({
       surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(LangCatRadii.xxl),
+        borderRadius: BorderRadius.circular(GlobalMeowRadii.xxl),
       ),
       child: Padding(
         padding: const EdgeInsets.all(22),
@@ -132,7 +132,7 @@ class LCSelect<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     final selected = _selectedOption;
 
     return GestureDetector(
@@ -144,7 +144,7 @@ class LCSelect<T> extends StatelessWidget {
         decoration: BoxDecoration(
           color: compact ? p.surfaceAlt : p.surface,
           borderRadius: BorderRadius.circular(
-            compact ? LangCatRadii.pill : LangCatRadii.md,
+            compact ? GlobalMeowRadii.pill : GlobalMeowRadii.md,
           ),
           border: Border.all(color: p.border, width: 1),
         ),
@@ -240,7 +240,7 @@ class _LCSelectSheetState<T> extends State<_LCSelectSheet<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     final filtered = _query.trim().isEmpty
         ? widget.options
         : widget.options.where((o) {
@@ -284,7 +284,7 @@ class _LCSelectSheetState<T> extends State<_LCSelectSheet<T>> {
                   fillColor: p.surfaceAlt,
                   contentPadding: const EdgeInsets.symmetric(vertical: 10),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(LangCatRadii.md),
+                    borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
                     borderSide: BorderSide.none,
                   ),
                 ),
@@ -301,9 +301,9 @@ class _LCSelectSheetState<T> extends State<_LCSelectSheet<T>> {
                 final isSelected = opt.value == widget.selected;
                 return Material(
                   color: isSelected ? p.primarySoft : Colors.transparent,
-                  borderRadius: BorderRadius.circular(LangCatRadii.md),
+                  borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(LangCatRadii.md),
+                    borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
                     onTap: () {
                       HapticFeedback.selectionClick();
                       widget.onSelected(opt.value);

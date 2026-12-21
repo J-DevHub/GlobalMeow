@@ -17,14 +17,14 @@ class LCCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(18),
     this.onTap,
     this.color,
-    this.radius = LangCatRadii.xl,
+    this.radius = GlobalMeowRadii.xl,
     this.elevated = true,
     this.border,
   });
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     final box = Container(
       padding: padding,
       decoration: BoxDecoration(

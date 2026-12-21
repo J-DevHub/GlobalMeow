@@ -9,7 +9,7 @@ import '../domain/models.dart';
 class UpdaterService {
   static const String githubRepo = String.fromEnvironment(
     'GITHUB_REPO',
-    defaultValue: '666zhaobo666/LangCat',
+    defaultValue: '666zhaobo666/GlobalMeow',
   );
 
   /// Toggleable at build time so Play Store / App Store builds comply with store policy.
@@ -18,9 +18,9 @@ class UpdaterService {
     defaultValue: true,
   );
 
-  static const MethodChannel _methodChannel = MethodChannel('app.langcat/updater');
+  static const MethodChannel _methodChannel = MethodChannel('app.globalmeow/updater');
   static const EventChannel _progressChannel =
-      EventChannel('app.langcat/updater_progress');
+      EventChannel('app.globalmeow/updater_progress');
 
   static Future<String> getCurrentVersion() async {
     try {
@@ -62,7 +62,7 @@ class UpdaterService {
           uri,
           headers: const {
             'Accept': 'application/vnd.github+json',
-            'User-Agent': 'LangCat-App',
+            'User-Agent': 'GlobalMeow-App',
           },
         )
         .timeout(const Duration(seconds: 15));

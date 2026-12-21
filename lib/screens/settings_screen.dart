@@ -53,7 +53,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _exportJson(AppState state) async {
     final jsonText = await state.database.exportProgressJson();
     if (!mounted) return;
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     showLCDialog<void>(
       context: context,
       child: Column(
@@ -71,7 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: p.surfaceAlt,
-              borderRadius: BorderRadius.circular(LangCatRadii.md),
+              borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
             ),
             child: SingleChildScrollView(
               child: Text(
@@ -119,7 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     final state = context.watch<AppState>();
 
     return Scaffold(
@@ -167,7 +167,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       Text('每日复习上限', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.text)),
                       const Spacer(),
-                      LCBadge(text: '${state.dailyReviewCap} 词', color: LangCatColors.hard),
+                      LCBadge(text: '${state.dailyReviewCap} 词', color: GlobalMeowColors.hard),
                     ],
                   ),
                   Slider(
@@ -175,7 +175,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     min: 10,
                     max: 200,
                     divisions: 19,
-                    activeColor: LangCatColors.hard,
+                    activeColor: GlobalMeowColors.hard,
                     onChanged: (v) => state.setGoals(
                       dailyNew: state.dailyNewGoal,
                       dailyReviewCap: v.round(),
@@ -289,7 +289,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.restart_alt_rounded,
                     title: '重置学习进度',
                     subtitle: '清空复习历史并重新开始',
-                    iconColor: LangCatColors.again,
+                    iconColor: GlobalMeowColors.again,
                     onTap: () {
                       showLCDialog<void>(
                         context: context,
@@ -379,7 +379,7 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     return Padding(
       padding: const EdgeInsets.only(left: 6, bottom: 8),
       child: Text(
@@ -413,11 +413,11 @@ class _SettingsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(LangCatRadii.lg),
+        borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -495,7 +495,7 @@ class _UpdateDialogContentState extends State<_UpdateDialogContent> {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     final r = widget.result;
     final apk = r.preferredApk;
 
@@ -507,7 +507,7 @@ class _UpdateDialogContentState extends State<_UpdateDialogContent> {
           children: [
             Icon(
               r.hasUpdate ? Icons.new_releases_rounded : Icons.check_circle_rounded,
-              color: r.hasUpdate ? p.primary : LangCatColors.good,
+              color: r.hasUpdate ? p.primary : GlobalMeowColors.good,
               size: 26,
             ),
             const SizedBox(width: 10),
@@ -534,7 +534,7 @@ class _UpdateDialogContentState extends State<_UpdateDialogContent> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: p.surfaceAlt,
-              borderRadius: BorderRadius.circular(LangCatRadii.md),
+              borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
             ),
             child: SingleChildScrollView(
               child: Text(r.notes, style: TextStyle(fontSize: 12, color: p.textSecondary)),
@@ -552,7 +552,7 @@ class _UpdateDialogContentState extends State<_UpdateDialogContent> {
         ],
         if (_error != null) ...[
           const SizedBox(height: 10),
-          Text(_error!, style: const TextStyle(fontSize: 12, color: LangCatColors.again)),
+          Text(_error!, style: const TextStyle(fontSize: 12, color: GlobalMeowColors.again)),
         ],
         const SizedBox(height: 18),
         Row(

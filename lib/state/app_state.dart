@@ -6,14 +6,14 @@ import '../domain/models.dart';
 import '../services/audio_service.dart';
 
 class AppState extends ChangeNotifier {
-  final LangCatDatabase database = LangCatDatabase();
+  final GlobalMeowDatabase database = GlobalMeowDatabase();
   final AudioService audio = AudioService();
   final FsrsEngine fsrs = const FsrsEngine();
 
   bool _ready = false;
   bool get ready => _ready;
 
-  String _activeBookId = LangCatDatabase.allMixBookId;
+  String _activeBookId = GlobalMeowDatabase.allMixBookId;
   String get activeBookId => _activeBookId;
 
   String _accentId = AccentOption.defaultAccentId;
@@ -52,7 +52,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    _activeBookId = prefs.getString('active_book_id') ?? LangCatDatabase.allMixBookId;
+    _activeBookId = prefs.getString('active_book_id') ?? GlobalMeowDatabase.allMixBookId;
     _accentId = prefs.getString('accent_id') ?? AccentOption.defaultAccentId;
     _speechRate = prefs.getDouble('speech_rate') ?? 0.48;
     _dailyNewGoal = prefs.getInt('daily_new_goal') ?? 20;

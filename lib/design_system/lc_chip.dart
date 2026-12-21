@@ -22,7 +22,7 @@ class LCChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     final accent = activeColor ?? p.primary;
     final bg = selected ? accent.withValues(alpha: p.isDark ? 0.24 : 0.12) : p.surfaceAlt;
     final fg = selected ? accent : p.textSecondary;
@@ -34,7 +34,7 @@ class LCChip extends StatelessWidget {
           padding ?? const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(LangCatRadii.pill),
+        borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
         border: Border.all(
           color: selected ? accent.withValues(alpha: 0.35) : Colors.transparent,
           width: 1,
@@ -88,7 +88,7 @@ class LCBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
         color: bgColor ?? color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(LangCatRadii.pill),
+        borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
       ),
       child: Text(
         text,

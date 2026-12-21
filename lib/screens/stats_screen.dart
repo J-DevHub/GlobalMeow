@@ -9,7 +9,7 @@ class StatsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     final state = context.watch<AppState>();
     final summary = state.summary;
     final recent = summary?.recent7Days ?? const [];
@@ -45,7 +45,7 @@ class StatsScreen extends StatelessWidget {
                   label: '连续打卡',
                   value: '${summary?.streakDays ?? 0} 天',
                   icon: Icons.local_fire_department_rounded,
-                  color: LangCatColors.hard,
+                  color: GlobalMeowColors.hard,
                 ),
                 const SizedBox(width: 12),
                 _StatTile(
@@ -63,14 +63,14 @@ class StatsScreen extends StatelessWidget {
                   label: '稳固掌握',
                   value: '${summary?.masteredWords ?? 0}',
                   icon: Icons.verified_rounded,
-                  color: LangCatColors.good,
+                  color: GlobalMeowColors.good,
                 ),
                 const SizedBox(width: 12),
                 _StatTile(
                   label: '今日正确率',
                   value: '${((summary?.today.accuracy ?? 0) * 100).round()}%',
                   icon: Icons.insights_rounded,
-                  color: LangCatColors.easy,
+                  color: GlobalMeowColors.easy,
                 ),
               ],
             ),
@@ -115,7 +115,7 @@ class StatsScreen extends StatelessWidget {
                                 height: math.max(8, 86 * ratio),
                                 decoration: BoxDecoration(
                                   color: d.totalCount > 0 ? p.primary : p.surfaceAlt,
-                                  borderRadius: BorderRadius.circular(LangCatRadii.pill),
+                                  borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -217,11 +217,11 @@ class _StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = LangCatPalette.of(context);
+    final p = GlobalMeowPalette.of(context);
     return Expanded(
       child: LCCard(
         padding: const EdgeInsets.all(16),
-        radius: LangCatRadii.xl,
+        radius: GlobalMeowRadii.xl,
         child: Row(
           children: [
             Container(
