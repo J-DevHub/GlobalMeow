@@ -619,11 +619,6 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
                 expanded: true,
                 onPressed: () => _saveGoogleConfig(state),
               ),
-              const SizedBox(height: 8),
-              Text(
-                '使用 v2rayNG / NekoBox 开启 VLESS+Reality 节点后，直接留空（VPN 模式）或填入其本地 HTTP 代理端口即可。',
-                style: TextStyle(fontSize: 11.5, color: p.textMuted, height: 1.4),
-              ),
             ],
           ),
         ),

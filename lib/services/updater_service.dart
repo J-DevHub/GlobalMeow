@@ -81,6 +81,12 @@ class UpdaterService {
       );
     }
 
+    if (res.statusCode == 403 || res.statusCode == 429) {
+      // GitHub API unauthenticated IP rate limit (60 req/hr) is common on shared Wi-Fi/proxies.
+      // Fallback to the public web redirect `/releases/latest` -> `/releases/tag/vX.Y.Z`.
+      return _checkLatestReleaseViaWebRedirect(current, repoUrl);
+    }
+
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw Exception('检查更新失败 (HTTP ${res.statusCode})');
     }
@@ -111,6 +117,66 @@ class UpdaterService {
       htmlUrl: (data['html_url'] ?? repoUrl).toString(),
       assets: assets,
     );
+  }
+
+  static Future<UpdateCheckResult> _checkLatestReleaseViaWebRedirect(
+    String current,
+    String repoUrl,
+  ) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final uri = Uri.parse('https://github.com/$githubRepo/releases/latest');
+      final req = await client.getUrl(uri).timeout(const Duration(seconds: 15));
+      req.followRedirects = false;
+      req.headers.set(HttpHeaders.userAgentHeader, 'GlobalMeow-App');
+      final resp = await req.close().timeout(const Duration(seconds: 15));
+      await resp.drain<void>();
+
+      final location = resp.headers.value(HttpHeaders.locationHeader) ?? '';
+      final match = RegExp(r'/releases/tag/([^/?#]+)').firstMatch(location);
+      if (match != null) {
+        final tagName = Uri.decodeComponent(match.group(1)!);
+        final latest = tagName.replaceFirst(RegExp(r'^[vV]'), '');
+        final apkName = 'GlobalMeow_${tagName}_android.apk';
+        final apkUrl =
+            'https://github.com/$githubRepo/releases/download/$tagName/$apkName';
+        return UpdateCheckResult(
+          hasRelease: true,
+          hasUpdate: latest.isNotEmpty && compareSemver(latest, current) > 0,
+          currentVersion: current,
+          latestVersion: latest.isNotEmpty ? latest : current,
+          tagName: tagName,
+          notes: '（GitHub API 限流，已通过备用通道检测到最新版本）',
+          publishedAt: '',
+          htmlUrl: 'https://github.com/$githubRepo/releases/tag/$tagName',
+          assets: [
+            ReleaseAssetInfo(
+              name: apkName,
+              downloadUrl: apkUrl,
+              size: 0,
+            ),
+          ],
+        );
+      }
+
+      if (resp.statusCode == 404) {
+        return UpdateCheckResult(
+          hasRelease: false,
+          hasUpdate: false,
+          currentVersion: current,
+          latestVersion: current,
+          tagName: 'v$current',
+          notes: '',
+          publishedAt: '',
+          htmlUrl: repoUrl,
+          assets: const [],
+        );
+      }
+
+      throw Exception('检查更新失败 (HTTP 403，GitHub API 限流)');
+    } finally {
+      client.close(force: true);
+    }
   }
 
   static Future<void> downloadAndInstallApk(
