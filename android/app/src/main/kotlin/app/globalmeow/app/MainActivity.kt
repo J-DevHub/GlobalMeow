@@ -1,6 +1,8 @@
 package app.globalmeow.app
 
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -15,6 +17,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val UPDATER_METHOD_CHANNEL = "app.globalmeow/updater"
         private const val UPDATER_PROGRESS_CHANNEL = "app.globalmeow/updater_progress"
+        private const val LAUNCHER_ICON_CHANNEL = "app.globalmeow/launcher_icon"
     }
 
     @Volatile
@@ -53,6 +56,50 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            LAUNCHER_ICON_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "setGoldIcon" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    try {
+                        switchLauncherIcon(enabled)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("ICON_SWITCH_FAILED", e.message, null)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun switchLauncherIcon(useGold: Boolean) {
+        val pm = packageManager
+        val normal = ComponentName(this, "$packageName.MainActivityNormal")
+        val gold = ComponentName(this, "$packageName.MainActivityGold")
+
+        val goldState = pm.getComponentEnabledSetting(gold)
+        val currentlyGold = goldState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        if (currentlyGold == useGold) {
+            return
+        }
+
+        val targetEnable = if (useGold) gold else normal
+        val targetDisable = if (useGold) normal else gold
+
+        pm.setComponentEnabledSetting(
+            targetEnable,
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP
+        )
+        pm.setComponentEnabledSetting(
+            targetDisable,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP
+        )
     }
 
     private fun emitProgress(percent: Int, phase: String, error: String? = null) {

@@ -35,14 +35,10 @@ class HomeScreen extends StatelessWidget {
             // Top bar
             Row(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.asset(
-                    'assets/images/globalmeow_icon.png',
-                    width: 40,
-                    height: 40,
-                    fit: BoxFit.cover,
-                  ),
+                GlobalMeowMascotIcon(
+                  size: 42,
+                  borderRadius: 13,
+                  hasMedal: state.hasStreakMedal,
                 ),
                 const SizedBox(width: 12),
                 Expanded(

@@ -109,13 +109,10 @@ class _AppShellState extends State<_AppShell> {
                 ),
                 child: Column(
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: Image.asset(
-                        'assets/images/globalmeow_icon.png',
-                        width: 44,
-                        height: 44,
-                      ),
+                    GlobalMeowMascotIcon(
+                      size: 44,
+                      borderRadius: 14,
+                      hasMedal: context.select<AppState, bool>((s) => s.hasStreakMedal),
                     ),
                     const SizedBox(height: 24),
                     _RailItem(icon: Icons.home_rounded, label: '首页', selected: _tab == 0, onTap: () => setState(() => _tab = 0)),

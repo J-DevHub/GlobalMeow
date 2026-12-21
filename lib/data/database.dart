@@ -102,7 +102,7 @@ class GlobalMeowDatabase {
         '${d.day.toString().padLeft(2, '0')}';
   }
 
-  Future<List<Wordbook>> getWordbooks() async {
+  Future<List<Wordbook>> getWordbooks({List<String> mixBookIds = const []}) async {
     final database = await db;
     final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
     final rows = await database.rawQuery('''
@@ -118,38 +118,75 @@ class GlobalMeowDatabase {
       ORDER BY wb.sort_order ASC
     ''', [nowMs]);
 
-    final totalUnique = Sqflite.firstIntValue(
-          await database.rawQuery('SELECT COUNT(*) FROM dict.words'),
-        ) ??
-        0;
-    final masteredUnique = Sqflite.firstIntValue(
-          await database.rawQuery(
-            "SELECT COUNT(*) FROM main.fsrs_cards WHERE state = 'review' AND scheduled_days >= 7",
-          ),
-        ) ??
-        0;
-    final dueUnique = Sqflite.firstIntValue(
-          await database.rawQuery(
-            'SELECT COUNT(*) FROM main.fsrs_cards WHERE due_at <= ?',
-            [nowMs],
-          ),
-        ) ??
-        0;
+    final hasCustomMix = mixBookIds.isNotEmpty;
+    final mixPlaceholders = List.filled(mixBookIds.length, '?').join(',');
+
+    final totalMix = hasCustomMix
+        ? (Sqflite.firstIntValue(
+              await database.rawQuery(
+                'SELECT COUNT(DISTINCT word_id) FROM dict.wordbook_words WHERE wordbook_id IN ($mixPlaceholders)',
+                mixBookIds,
+              ),
+            ) ??
+            0)
+        : (Sqflite.firstIntValue(
+              await database.rawQuery('SELECT COUNT(*) FROM dict.words'),
+            ) ??
+            0);
+
+    final masteredMix = hasCustomMix
+        ? (Sqflite.firstIntValue(
+              await database.rawQuery(
+                "SELECT COUNT(DISTINCT ww.word_id) FROM dict.wordbook_words ww "
+                "INNER JOIN main.fsrs_cards c ON c.word_id = ww.word_id "
+                "WHERE ww.wordbook_id IN ($mixPlaceholders) AND c.state = 'review' AND c.scheduled_days >= 7",
+                mixBookIds,
+              ),
+            ) ??
+            0)
+        : (Sqflite.firstIntValue(
+              await database.rawQuery(
+                "SELECT COUNT(*) FROM main.fsrs_cards WHERE state = 'review' AND scheduled_days >= 7",
+              ),
+            ) ??
+            0);
+
+    final dueMix = hasCustomMix
+        ? (Sqflite.firstIntValue(
+              await database.rawQuery(
+                'SELECT COUNT(DISTINCT ww.word_id) FROM dict.wordbook_words ww '
+                'INNER JOIN main.fsrs_cards c ON c.word_id = ww.word_id '
+                'WHERE ww.wordbook_id IN ($mixPlaceholders) AND c.due_at <= ?',
+                [...mixBookIds, nowMs],
+              ),
+            ) ??
+            0)
+        : (Sqflite.firstIntValue(
+              await database.rawQuery(
+                'SELECT COUNT(*) FROM main.fsrs_cards WHERE due_at <= ?',
+                [nowMs],
+              ),
+            ) ??
+            0);
 
     final list = <Wordbook>[
       Wordbook(
         id: allMixBookId,
         langCode: 'en',
         category: 'mix',
-        title: '全部随机混合',
-        subtitle: '10 万词库跨分类盲抽',
-        description: '从全部垂直领域、口语、俚语及考纲词库中去重随机抽取，全面拓展真实词汇量。',
+        title: hasCustomMix ? '自定义融合混合' : '全部随机混合',
+        subtitle: hasCustomMix
+            ? '已选 ${mixBookIds.length} 本词书 · 去重盲抽'
+            : '全部 ${rows.length} 本 · 跨分类盲抽',
+        description: hasCustomMix
+            ? '已融合你选中的 ${mixBookIds.length} 本词书并自动去重，点击「配置融合」可随时增减或全选。'
+            : '从全部垂直领域、口语、俚语及考纲词库中去重随机抽取，点击「配置融合」可自由选择要融合的词书。',
         coverAsset: 'assets/covers/allmix.jpg',
         accentHex: '#5B6AF0',
-        levelTag: 'All',
-        wordCount: totalUnique,
-        masteredCount: masteredUnique,
-        dueCount: dueUnique,
+        levelTag: hasCustomMix ? '${mixBookIds.length}本' : 'All',
+        wordCount: totalMix,
+        masteredCount: masteredMix,
+        dueCount: dueMix,
         sortOrder: 0,
         isVirtual: true,
       ),
@@ -270,55 +307,81 @@ class GlobalMeowDatabase {
     required int dailyNewLimit,
     required int dailyReviewLimit,
     bool shuffle = false,
+    List<String> mixBookIds = const [],
+    bool ignoreDailyLimit = false,
+    int extraBatchSize = 10,
   }) async {
     final database = await db;
     final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
     final today = await getTodayStats();
-    final remainingNew = (dailyNewLimit - today.newCount).clamp(0, dailyNewLimit);
-    final remainingReview =
-        (dailyReviewLimit - today.reviewCount).clamp(0, dailyReviewLimit);
+    final remainingNew = ignoreDailyLimit
+        ? extraBatchSize
+        : (dailyNewLimit - today.newCount).clamp(0, dailyNewLimit);
+    final remainingReview = ignoreDailyLimit
+        ? extraBatchSize
+        : (dailyReviewLimit - today.reviewCount).clamp(0, dailyReviewLimit);
 
     final isAll = wordbookId == allMixBookId;
+    final hasCustomMix = isAll && mixBookIds.isNotEmpty;
+    final mixPlaceholders = List.filled(mixBookIds.length, '?').join(',');
     final orderDue = shuffle || isAll ? 'RANDOM()' : 'c.due_at ASC';
     final orderNew = shuffle || isAll ? 'RANDOM()' : 'ww.sort_order ASC';
 
     final dueRows = remainingReview <= 0
         ? <Map<String, Object?>>[]
-        : isAll
+        : hasCustomMix
             ? await database.rawQuery('''
-                SELECT w.* FROM dict.words w
-                INNER JOIN main.fsrs_cards c ON c.word_id = w.id
-                WHERE c.due_at <= ?
-                ORDER BY $orderDue
-                LIMIT ?
-              ''', [nowMs, remainingReview])
-            : await database.rawQuery('''
-                SELECT w.* FROM dict.words w
+                SELECT DISTINCT w.* FROM dict.words w
                 INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
                 INNER JOIN main.fsrs_cards c ON c.word_id = w.id
-                WHERE ww.wordbook_id = ? AND c.due_at <= ?
+                WHERE ww.wordbook_id IN ($mixPlaceholders) AND c.due_at <= ?
                 ORDER BY $orderDue
                 LIMIT ?
-              ''', [wordbookId, nowMs, remainingReview]);
+              ''', [...mixBookIds, nowMs, remainingReview])
+            : isAll
+                ? await database.rawQuery('''
+                    SELECT w.* FROM dict.words w
+                    INNER JOIN main.fsrs_cards c ON c.word_id = w.id
+                    WHERE c.due_at <= ?
+                    ORDER BY $orderDue
+                    LIMIT ?
+                  ''', [nowMs, remainingReview])
+                : await database.rawQuery('''
+                    SELECT w.* FROM dict.words w
+                    INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
+                    INNER JOIN main.fsrs_cards c ON c.word_id = w.id
+                    WHERE ww.wordbook_id = ? AND c.due_at <= ?
+                    ORDER BY $orderDue
+                    LIMIT ?
+                  ''', [wordbookId, nowMs, remainingReview]);
 
     final newRows = remainingNew <= 0
         ? <Map<String, Object?>>[]
-        : isAll
+        : hasCustomMix
             ? await database.rawQuery('''
-                SELECT w.* FROM dict.words w
-                LEFT JOIN main.fsrs_cards c ON c.word_id = w.id
-                WHERE c.word_id IS NULL
-                ORDER BY RANDOM()
-                LIMIT ?
-              ''', [remainingNew])
-            : await database.rawQuery('''
-                SELECT w.* FROM dict.words w
+                SELECT DISTINCT w.* FROM dict.words w
                 INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
                 LEFT JOIN main.fsrs_cards c ON c.word_id = w.id
-                WHERE ww.wordbook_id = ? AND c.word_id IS NULL
-                ORDER BY $orderNew
+                WHERE ww.wordbook_id IN ($mixPlaceholders) AND c.word_id IS NULL
+                ORDER BY RANDOM()
                 LIMIT ?
-              ''', [wordbookId, remainingNew]);
+              ''', [...mixBookIds, remainingNew])
+            : isAll
+                ? await database.rawQuery('''
+                    SELECT w.* FROM dict.words w
+                    LEFT JOIN main.fsrs_cards c ON c.word_id = w.id
+                    WHERE c.word_id IS NULL
+                    ORDER BY RANDOM()
+                    LIMIT ?
+                  ''', [remainingNew])
+                : await database.rawQuery('''
+                    SELECT w.* FROM dict.words w
+                    INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
+                    LEFT JOIN main.fsrs_cards c ON c.word_id = w.id
+                    WHERE ww.wordbook_id = ? AND c.word_id IS NULL
+                    ORDER BY $orderNew
+                    LIMIT ?
+                  ''', [wordbookId, remainingNew]);
 
     return _hydrateWords(database, [...dueRows, ...newRows]);
   }
@@ -327,36 +390,58 @@ class GlobalMeowDatabase {
     String wordbookId, {
     String query = '',
     int limit = 120,
+    List<String> mixBookIds = const [],
   }) async {
     final database = await db;
     final q = '%${query.trim()}%';
     final isAll = wordbookId == allMixBookId;
+    final hasCustomMix = isAll && mixBookIds.isNotEmpty;
+    final mixPlaceholders = List.filled(mixBookIds.length, '?').join(',');
 
-    final rows = isAll
+    final rows = hasCustomMix
         ? await database.rawQuery(
             query.trim().isEmpty
-                ? 'SELECT * FROM dict.words ORDER BY headword ASC LIMIT ?'
-                : 'SELECT * FROM dict.words WHERE headword LIKE ? OR meaning_zh LIKE ? ORDER BY headword ASC LIMIT ?',
-            query.trim().isEmpty ? [limit] : [q, q, limit],
-          )
-        : await database.rawQuery(
-            query.trim().isEmpty
                 ? '''
-                  SELECT w.* FROM dict.words w
+                  SELECT DISTINCT w.* FROM dict.words w
                   INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
-                  WHERE ww.wordbook_id = ?
+                  WHERE ww.wordbook_id IN ($mixPlaceholders)
                   ORDER BY w.headword ASC
                   LIMIT ?
                 '''
                 : '''
-                  SELECT w.* FROM dict.words w
+                  SELECT DISTINCT w.* FROM dict.words w
                   INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
-                  WHERE ww.wordbook_id = ? AND (w.headword LIKE ? OR w.meaning_zh LIKE ?)
+                  WHERE ww.wordbook_id IN ($mixPlaceholders) AND (w.headword LIKE ? OR w.meaning_zh LIKE ?)
                   ORDER BY w.headword ASC
                   LIMIT ?
                 ''',
-            query.trim().isEmpty ? [wordbookId, limit] : [wordbookId, q, q, limit],
-          );
+            query.trim().isEmpty ? [...mixBookIds, limit] : [...mixBookIds, q, q, limit],
+          )
+        : isAll
+            ? await database.rawQuery(
+                query.trim().isEmpty
+                    ? 'SELECT * FROM dict.words ORDER BY headword ASC LIMIT ?'
+                    : 'SELECT * FROM dict.words WHERE headword LIKE ? OR meaning_zh LIKE ? ORDER BY headword ASC LIMIT ?',
+                query.trim().isEmpty ? [limit] : [q, q, limit],
+              )
+            : await database.rawQuery(
+                query.trim().isEmpty
+                    ? '''
+                      SELECT w.* FROM dict.words w
+                      INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
+                      WHERE ww.wordbook_id = ?
+                      ORDER BY w.headword ASC
+                      LIMIT ?
+                    '''
+                    : '''
+                      SELECT w.* FROM dict.words w
+                      INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
+                      WHERE ww.wordbook_id = ? AND (w.headword LIKE ? OR w.meaning_zh LIKE ?)
+                      ORDER BY w.headword ASC
+                      LIMIT ?
+                    ''',
+                query.trim().isEmpty ? [wordbookId, limit] : [wordbookId, q, q, limit],
+              );
 
     return _hydrateWords(database, rows);
   }
@@ -448,7 +533,29 @@ class GlobalMeowDatabase {
     );
   }
 
-  Future<StudySummary> getSummary() async {
+  Future<Map<String, DailyStats>> getMonthStats(int year, int month) async {
+    final database = await db;
+    final prefix = '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-%';
+    final rows = await database.query(
+      'daily_stats',
+      where: 'date LIKE ?',
+      whereArgs: [prefix],
+    );
+    final map = <String, DailyStats>{};
+    for (final r in rows) {
+      final date = r['date'] as String;
+      map[date] = DailyStats(
+        date: date,
+        newCount: r['new_count'] as int,
+        reviewCount: r['review_count'] as int,
+        correctCount: r['correct_count'] as int,
+        studySeconds: r['study_seconds'] as int,
+      );
+    }
+    return map;
+  }
+
+  Future<StudySummary> getSummary({int dailyGoal = 1}) async {
     final database = await db;
     final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
     final total = Sqflite.firstIntValue(
@@ -494,13 +601,16 @@ class GlobalMeowDatabase {
       }
     }
 
+    // Strict consecutive goal streak: day counts only when total >= dailyGoal.
+    // Today can still be in progress; missing yesterday immediately breaks the streak (and medal).
+    final threshold = dailyGoal < 1 ? 1 : dailyGoal;
     int streak = 0;
     for (var i = 0; i < 365; i++) {
       final key = todayKey(now.subtract(Duration(days: i)));
       final rows = await database.query('daily_stats', where: 'date = ?', whereArgs: [key]);
       if (rows.isNotEmpty) {
         final totalDay = (rows.first['new_count'] as int) + (rows.first['review_count'] as int);
-        if (totalDay > 0) {
+        if (totalDay >= threshold) {
           streak += 1;
           continue;
         }

@@ -34,11 +34,14 @@ class _StudyScreenState extends State<StudyScreen> {
     _loadQueue();
   }
 
-  Future<void> _loadQueue() async {
+  Future<void> _loadQueue({bool ignoreDailyLimit = false}) async {
+    setState(() => _loading = true);
     final state = context.read<AppState>();
     final items = await state.buildQueue(
       bookId: widget.wordbookId,
       shuffle: widget.shuffle,
+      ignoreDailyLimit: ignoreDailyLimit,
+      extraBatchSize: 10,
     );
     if (!mounted) return;
     setState(() {
@@ -144,31 +147,27 @@ class _StudyScreenState extends State<StudyScreen> {
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : isDone
-                ? _buildDoneState(context, p)
+                ? _buildDoneState(context, p, state)
                 : _buildCardSession(context, p, state),
       ),
     );
   }
 
-  Widget _buildDoneState(BuildContext context, GlobalMeowPalette p) {
+  Widget _buildDoneState(BuildContext context, GlobalMeowPalette p, AppState state) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: Image.asset(
-                'assets/images/globalmeow_icon.png',
-                width: 88,
-                height: 88,
-                fit: BoxFit.cover,
-              ),
+            GlobalMeowMascotIcon(
+              size: 92,
+              borderRadius: 26,
+              hasMedal: state.hasStreakMedal,
             ),
             const SizedBox(height: 20),
             Text(
-              _sessionCompleted > 0 ? '今日任务已完成！' : '当前没有待学词条',
+              _sessionCompleted > 0 ? '本组已完成！' : '今日目标已完成',
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
@@ -179,15 +178,31 @@ class _StudyScreenState extends State<StudyScreen> {
             Text(
               _sessionCompleted > 0
                   ? '本轮完成 $_sessionCompleted 次巩固，FSRS 已为你安排好下次复习时间。'
-                  : '可以调高每日学习目标，或者切换其他词书继续探索。',
+                  : '你已完成今日计划，休息一下，或者再来一组继续挑战！',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14, color: p.textSecondary, height: 1.5),
             ),
             const SizedBox(height: 24),
-            LCButton(
-              label: '返回首页',
-              icon: Icons.check_rounded,
-              onPressed: () => Navigator.of(context).pop(),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: Column(
+                children: [
+                  LCButton(
+                    label: '再来一组 (10 词)',
+                    icon: Icons.replay_rounded,
+                    expanded: true,
+                    onPressed: () => _loadQueue(ignoreDailyLimit: true),
+                  ),
+                  const SizedBox(height: 10),
+                  LCButton(
+                    label: '返回首页',
+                    icon: Icons.check_rounded,
+                    variant: LCButtonVariant.secondary,
+                    expanded: true,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

@@ -102,6 +102,7 @@ class _WordbooksScreenState extends State<WordbooksScreen> {
                     return _WordbookGridCard(
                       book: book,
                       isActive: isActive,
+                      onEditMix: book.isVirtual ? () => showMixEditorSheet(context) : null,
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
@@ -127,11 +128,13 @@ class _WordbookGridCard extends StatelessWidget {
   final Wordbook book;
   final bool isActive;
   final VoidCallback onTap;
+  final VoidCallback? onEditMix;
 
   const _WordbookGridCard({
     required this.book,
     required this.isActive,
     required this.onTap,
+    this.onEditMix,
   });
 
   @override
@@ -197,6 +200,23 @@ class _WordbookGridCard extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
+                    if (onEditMix != null)
+                      GestureDetector(
+                        onTap: onEditMix,
+                        child: Container(
+                          margin: EdgeInsets.only(right: isActive ? 6 : 0),
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.42),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.tune_rounded,
+                            color: Colors.white,
+                            size: 14,
+                          ),
+                        ),
+                      ),
                     if (isActive)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -308,7 +328,11 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
 
   Future<void> _load() async {
     final state = context.read<AppState>();
-    final items = await state.database.getWordsByBook(widget.book.id, query: _query);
+    final items = await state.database.getWordsByBook(
+      widget.book.id,
+      query: _query,
+      mixBookIds: state.mixBookIds,
+    );
     if (!mounted) return;
     setState(() {
       _words = items;
@@ -320,7 +344,11 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
   Widget build(BuildContext context) {
     final p = GlobalMeowPalette.of(context);
     final state = context.watch<AppState>();
-    final isCurrent = state.activeBookId == widget.book.id;
+    final book = state.wordbooks.firstWhere(
+      (b) => b.id == widget.book.id,
+      orElse: () => widget.book,
+    );
+    final isCurrent = state.activeBookId == book.id;
 
     return Scaffold(
       body: CustomScrollView(
@@ -333,7 +361,7 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
               background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.asset(widget.book.coverAsset, fit: BoxFit.cover),
+                  Image.asset(book.coverAsset, fit: BoxFit.cover),
                   DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -360,7 +388,7 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
                             borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
                           ),
                           child: Text(
-                            '${widget.book.levelTag} · ${widget.book.wordCount} 词',
+                            '${book.levelTag} · ${book.wordCount} 词',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 11,
@@ -370,7 +398,7 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          widget.book.title,
+                          book.title,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 24,
@@ -379,7 +407,7 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          widget.book.description,
+                          book.description,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -406,13 +434,14 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
                           label: '开始学习',
                           icon: Icons.play_arrow_rounded,
                           expanded: true,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                           onPressed: () {
-                            state.setActiveBook(widget.book.id);
+                            state.setActiveBook(book.id);
                             Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => StudyScreen(
-                                  wordbookId: widget.book.id,
-                                  wordbookTitle: widget.book.title,
+                                  wordbookId: book.id,
+                                  wordbookTitle: book.title,
                                 ),
                               ),
                             );
@@ -420,18 +449,32 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      LCButton(
-                        label: isCurrent ? '已设当前' : '设为当前',
-                        variant: LCButtonVariant.secondary,
-                        onPressed: isCurrent
-                            ? null
-                            : () {
-                                state.setActiveBook(widget.book.id);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('已将「${widget.book.title}」设为当前词书')),
-                                );
-                              },
-                      ),
+                      if (book.isVirtual)
+                        LCButton(
+                          label: '配置融合',
+                          icon: Icons.tune_rounded,
+                          variant: LCButtonVariant.secondary,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                          onPressed: () async {
+                            final saved = await showMixEditorSheet(context);
+                            if (saved == true && mounted) {
+                              _load();
+                            }
+                          },
+                        )
+                      else
+                        LCButton(
+                          label: isCurrent ? '已设当前' : '设为当前',
+                          variant: LCButtonVariant.secondary,
+                          onPressed: isCurrent
+                              ? null
+                              : () {
+                                  state.setActiveBook(book.id);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('已将「${book.title}」设为当前词书')),
+                                  );
+                                },
+                        ),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -634,3 +677,220 @@ class _WordbookDetailScreenState extends State<WordbookDetailScreen> {
     );
   }
 }
+
+Future<bool?> showMixEditorSheet(BuildContext context) {
+  return showLCBottomSheet<bool>(
+    context: context,
+    builder: (_) => const _MixEditorSheet(),
+  );
+}
+
+class _MixEditorSheet extends StatefulWidget {
+  const _MixEditorSheet();
+
+  @override
+  State<_MixEditorSheet> createState() => _MixEditorSheetState();
+}
+
+class _MixEditorSheetState extends State<_MixEditorSheet> {
+  late Set<String> _selected;
+  late List<Wordbook> _books;
+
+  @override
+  void initState() {
+    super.initState();
+    final state = context.read<AppState>();
+    _books = state.wordbooks.where((b) => !b.isVirtual).toList();
+    if (state.mixBookIds.isEmpty) {
+      _selected = _books.map((b) => b.id).toSet();
+    } else {
+      _selected = state.mixBookIds.where((id) => _books.any((b) => b.id == id)).toSet();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = GlobalMeowPalette.of(context);
+    final allSelected = _books.isNotEmpty && _selected.length == _books.length;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.80,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 6, 22, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '编辑融合词书',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: p.text,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '勾选要融合随机抽取的词书，会自动跨书去重',
+                        style: TextStyle(fontSize: 12, color: p.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                LCBadge(
+                  text: allSelected ? '全选 (${_books.length})' : '${_selected.length}/${_books.length} 本',
+                  color: p.primary,
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: Row(
+              children: [
+                LCChip(
+                  label: '全选',
+                  selected: allSelected,
+                  onTap: () => setState(() => _selected = _books.map((b) => b.id).toSet()),
+                ),
+                const SizedBox(width: 8),
+                LCChip(
+                  label: '仅垂直与口语',
+                  onTap: () => setState(
+                    () => _selected = _books
+                        .where((b) => b.category == 'domain')
+                        .map((b) => b.id)
+                        .toSet(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                LCChip(
+                  label: '清空',
+                  onTap: () => setState(() => _selected.clear()),
+                ),
+              ],
+            ),
+          ),
+          Flexible(
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              itemCount: _books.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (ctx, i) {
+                final b = _books[i];
+                final checked = _selected.contains(b.id);
+                return Material(
+                  color: checked ? p.primarySoft : p.surfaceAlt.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
+                    onTap: () {
+                      setState(() {
+                        if (checked) {
+                          _selected.remove(b.id);
+                        } else {
+                          _selected.add(b.id);
+                        }
+                      });
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.asset(
+                              b.coverAsset,
+                              width: 38,
+                              height: 48,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  b.title,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: checked ? p.primary : p.text,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${b.levelTag} · ${b.wordCount} 词',
+                                  style: TextStyle(fontSize: 12, color: p.textMuted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              color: checked ? p.primary : Colors.transparent,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: checked ? p.primary : p.textMuted.withValues(alpha: 0.5),
+                                width: 2,
+                              ),
+                            ),
+                            child: checked
+                                ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                                : null,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 6, 18, 16),
+            child: LCButton(
+              label: _selected.isEmpty
+                  ? '请至少选择 1 本词书'
+                  : allSelected
+                      ? '保存（全部随机混合）'
+                      : '保存（融合 ${_selected.length} 本词书）',
+              expanded: true,
+              onPressed: _selected.isEmpty
+                  ? null
+                  : () async {
+                      final navigator = Navigator.of(context);
+                      final messenger = ScaffoldMessenger.of(context);
+                      final state = context.read<AppState>();
+                      await state.setMixBookIds(_selected.toList());
+                      navigator.pop(true);
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            allSelected
+                                ? '已设置为全部 ${_books.length} 本词书随机混合'
+                                : '已保存融合方案（${_selected.length} 本词书）',
+                          ),
+                        ),
+                      );
+                    },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+

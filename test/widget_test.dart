@@ -72,6 +72,14 @@ void main() {
         expect(File('assets/covers/$c').existsSync(), isTrue, reason: 'Missing cover: $c');
       }
       expect(File('assets/images/globalmeow_icon.png').existsSync(), isTrue);
+      expect(File('assets/images/globalmeow_icon_gold.png').existsSync(), isTrue);
+      for (final d in ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+        expect(
+          File('android/app/src/main/res/mipmap-$d/ic_launcher_gold.png').existsSync(),
+          isTrue,
+          reason: 'Missing mipmap-$d/ic_launcher_gold.png',
+        );
+      }
     });
   });
 }

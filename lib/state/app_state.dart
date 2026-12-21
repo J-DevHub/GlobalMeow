@@ -4,6 +4,7 @@ import '../data/database.dart';
 import '../domain/fsrs.dart';
 import '../domain/models.dart';
 import '../services/audio_service.dart';
+import '../services/launcher_icon_service.dart';
 
 class AppState extends ChangeNotifier {
   final GlobalMeowDatabase database = GlobalMeowDatabase();
@@ -40,6 +41,13 @@ class AppState extends ChangeNotifier {
   StudySummary? _summary;
   StudySummary? get summary => _summary;
 
+  static const int medalTargetDays = 21;
+
+  bool get hasStreakMedal => (_summary?.streakDays ?? 0) >= medalTargetDays;
+
+  List<String> _mixBookIds = const []; // empty = all wordbooks
+  List<String> get mixBookIds => _mixBookIds;
+
   Wordbook? get activeWordbook {
     if (_wordbooks.isEmpty) return null;
     return _wordbooks.firstWhere(
@@ -53,6 +61,7 @@ class AppState extends ChangeNotifier {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _activeBookId = prefs.getString('active_book_id') ?? GlobalMeowDatabase.allMixBookId;
+    _mixBookIds = prefs.getStringList('mix_book_ids') ?? const [];
     _accentId = prefs.getString('accent_id') ?? AccentOption.defaultAccentId;
     _speechRate = prefs.getDouble('speech_rate') ?? 0.48;
     _dailyNewGoal = prefs.getInt('daily_new_goal') ?? 20;
@@ -72,9 +81,22 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
-    _wordbooks = await database.getWordbooks();
-    _summary = await database.getSummary();
+    _wordbooks = await database.getWordbooks(mixBookIds: _mixBookIds);
+    _summary = await database.getSummary(dailyGoal: _dailyNewGoal);
+    await LauncherIconService.syncGoldIcon(hasStreakMedal);
     notifyListeners();
+  }
+
+  Future<void> setMixBookIds(List<String> ids) async {
+    final nonVirtual = _wordbooks.where((b) => !b.isVirtual).map((b) => b.id).toSet();
+    final cleaned = ids.where(nonVirtual.contains).toSet().toList();
+    // Store empty list when user selects all books so future new wordbooks are included too.
+    _mixBookIds = (nonVirtual.isNotEmpty && cleaned.length >= nonVirtual.length)
+        ? const []
+        : cleaned;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('mix_book_ids', _mixBookIds);
+    await refresh();
   }
 
   Future<void> setActiveBook(String bookId) async {
@@ -106,6 +128,8 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('daily_new_goal', _dailyNewGoal);
     await prefs.setInt('daily_review_cap', _dailyReviewCap);
+    _summary = await database.getSummary(dailyGoal: _dailyNewGoal);
+    await LauncherIconService.syncGoldIcon(hasStreakMedal);
     notifyListeners();
   }
 
@@ -130,12 +154,20 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<List<WordEntry>> buildQueue({String? bookId, bool shuffle = false}) {
+  Future<List<WordEntry>> buildQueue({
+    String? bookId,
+    bool shuffle = false,
+    bool ignoreDailyLimit = false,
+    int extraBatchSize = 10,
+  }) {
     return database.buildStudyQueue(
       wordbookId: bookId ?? _activeBookId,
       dailyNewLimit: _dailyNewGoal,
       dailyReviewLimit: _dailyReviewCap,
       shuffle: shuffle,
+      mixBookIds: _mixBookIds,
+      ignoreDailyLimit: ignoreDailyLimit,
+      extraBatchSize: extraBatchSize,
     );
   }
 
