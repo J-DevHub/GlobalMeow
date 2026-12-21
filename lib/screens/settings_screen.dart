@@ -322,6 +322,31 @@ class _AudioSettingsPage extends StatelessWidget {
                   ),
                 ],
               ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '仅使用离线系统语音',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: p.text),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '关闭时优先使用高清多口音并自动缓存',
+                          style: TextStyle(fontSize: 11, color: p.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  LCSwitch(
+                    value: state.preferOfflineTts,
+                    onChanged: state.setPreferOfflineTts,
+                  ),
+                ],
+              ),
               const SizedBox(height: 16),
               LCButton(
                 label: '试听',
@@ -524,6 +549,8 @@ class _DataSettingsPage extends StatelessWidget {
                 onTap: () => _exportJson(context, state),
               ),
               const Divider(indent: 58),
+              const _AudioCacheTile(),
+              const Divider(indent: 58),
               _SettingsNavTile(
                 icon: Icons.restart_alt_rounded,
                 title: '重置学习进度',
@@ -535,6 +562,63 @@ class _DataSettingsPage extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _AudioCacheTile extends StatefulWidget {
+  const _AudioCacheTile();
+
+  @override
+  State<_AudioCacheTile> createState() => _AudioCacheTileState();
+}
+
+class _AudioCacheTileState extends State<_AudioCacheTile> {
+  String _subtitle = '正在统计缓存...';
+  bool _clearing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final stats = await context.read<AppState>().audio.getCacheStats();
+    if (!mounted) return;
+    setState(() {
+      _subtitle = stats.fileCount == 0
+          ? '暂无本地语音缓存'
+          : '已缓存 ${stats.fileCount} 条 · ${stats.formattedSize}';
+    });
+  }
+
+  Future<void> _clear() async {
+    if (_clearing) return;
+    setState(() => _clearing = true);
+    final messenger = ScaffoldMessenger.of(context);
+    await context.read<AppState>().audio.clearCache();
+    await _refresh();
+    if (!mounted) return;
+    setState(() => _clearing = false);
+    messenger.showSnackBar(const SnackBar(content: Text('已清理本地语音缓存')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsNavTile(
+      icon: Icons.cleaning_services_rounded,
+      iconColor: const Color(0xFF2E9C94),
+      title: '清理语音缓存',
+      subtitle: _subtitle,
+      trailing: _clearing
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : null,
+      onTap: _clear,
     );
   }
 }

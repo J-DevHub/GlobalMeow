@@ -32,6 +32,9 @@ class AppState extends ChangeNotifier {
   bool _autoPlayAudio = true;
   bool get autoPlayAudio => _autoPlayAudio;
 
+  bool _preferOfflineTts = false;
+  bool get preferOfflineTts => _preferOfflineTts;
+
   ThemeMode _themeMode = ThemeMode.system;
   ThemeMode get themeMode => _themeMode;
 
@@ -67,6 +70,7 @@ class AppState extends ChangeNotifier {
     _dailyNewGoal = prefs.getInt('daily_new_goal') ?? 20;
     _dailyReviewCap = prefs.getInt('daily_review_cap') ?? 60;
     _autoPlayAudio = prefs.getBool('auto_play_audio') ?? true;
+    _preferOfflineTts = prefs.getBool('prefer_offline_tts') ?? false;
     final tm = prefs.getString('theme_mode') ?? 'system';
     _themeMode = tm == 'dark'
         ? ThemeMode.dark
@@ -74,7 +78,11 @@ class AppState extends ChangeNotifier {
             ? ThemeMode.light
             : ThemeMode.system;
 
-    await audio.init(accentId: _accentId, speechRate: _speechRate);
+    await audio.init(
+      accentId: _accentId,
+      speechRate: _speechRate,
+      preferOfflineTts: _preferOfflineTts,
+    );
     await refresh();
     _ready = true;
     notifyListeners();
@@ -137,6 +145,14 @@ class AppState extends ChangeNotifier {
     _autoPlayAudio = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('auto_play_audio', value);
+    notifyListeners();
+  }
+
+  Future<void> setPreferOfflineTts(bool value) async {
+    _preferOfflineTts = value;
+    await audio.setPreferOfflineTts(value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('prefer_offline_tts', value);
     notifyListeners();
   }
 
