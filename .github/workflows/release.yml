@@ -1,0 +1,127 @@
+name: Release LangCat Android
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag (e.g. v0.0.1). Leave empty to derive from pubspec.yaml.'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis
+        run: flutter analyze
+
+      - name: Run unit & widget tests
+        run: flutter test
+
+      - name: Resolve release version & tag
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          PUBSPEC_VER="$(grep -E '^version:' pubspec.yaml | head -n1 | awk '{print $2}' | cut -d'+' -f1)"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.tag_name }}" ]; then
+            TAG="${{ inputs.tag_name }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v${PUBSPEC_VER}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${PUBSPEC_VER}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag: ${TAG} (pubspec: ${PUBSPEC_VER})"
+
+      - name: Build Android Release APK
+        shell: bash
+        run: |
+          flutter build apk --release \
+            --dart-define=ENABLE_SELF_UPDATE=true \
+            --dart-define=GITHUB_REPO=666zhaobo666/LangCat
+
+      - name: Sign Release APK
+        id: sign
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          APK_RAW="build/app/outputs/flutter-apk/app-release.apk"
+
+          TAG="${{ steps.meta.outputs.tag }}"
+          OUT_APK="LangCat_${TAG}_android.apk"
+
+          KS_PATH="/tmp/langcat-release.keystore"
+          KS_PASS="${ANDROID_KEYSTORE_PASSWORD:-langcat-android-sign-2026}"
+          KS_ALIAS="${ANDROID_KEY_ALIAS:-langcat}"
+
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS_PATH"
+            echo "Using persistent release keystore from GitHub Secrets."
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set. Generating a temporary keystore. Set ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS in repository Secrets so in-app updates can overwrite previous installs seamlessly."
+            keytool -genkeypair -v -storetype PKCS12 \
+              -keystore "$KS_PATH" -storepass "$KS_PASS" -keypass "$KS_PASS" \
+              -alias "$KS_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=LangCat, OU=Mobile, O=LangCat, L=Shanghai, S=Shanghai, C=CN"
+          fi
+
+          "$BUILD_TOOLS/zipalign" -p -f 4 "$APK_RAW" "/tmp/langcat-aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KS_PATH" \
+            --ks-pass "pass:$KS_PASS" \
+            --ks-key-alias "$KS_ALIAS" \
+            --key-pass "pass:$KS_PASS" \
+            --out "$OUT_APK" \
+            "/tmp/langcat-aligned.apk"
+          "$BUILD_TOOLS/apksigner" verify "$OUT_APK"
+
+          echo "apk=${OUT_APK}" >> "$GITHUB_OUTPUT"
+          ls -lh "$OUT_APK"
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.meta.outputs.tag }}"
+          APK="${{ steps.sign.outputs.apk }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title "LangCat $TAG" \
+              --generate-notes
+          fi

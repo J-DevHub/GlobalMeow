@@ -1,0 +1,518 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import '../design_system/design_system.dart';
+import '../domain/fsrs.dart';
+import '../domain/models.dart';
+import '../state/app_state.dart';
+
+class StudyScreen extends StatefulWidget {
+  final String wordbookId;
+  final String wordbookTitle;
+  final bool shuffle;
+
+  const StudyScreen({
+    super.key,
+    required this.wordbookId,
+    required this.wordbookTitle,
+    this.shuffle = false,
+  });
+
+  @override
+  State<StudyScreen> createState() => _StudyScreenState();
+}
+
+class _StudyScreenState extends State<StudyScreen> {
+  List<WordEntry> _queue = const [];
+  int _index = 0;
+  bool _isFlipped = false;
+  bool _loading = true;
+  int _sessionCompleted = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadQueue();
+  }
+
+  Future<void> _loadQueue() async {
+    final state = context.read<AppState>();
+    final items = await state.buildQueue(
+      bookId: widget.wordbookId,
+      shuffle: widget.shuffle,
+    );
+    if (!mounted) return;
+    setState(() {
+      _queue = items;
+      _index = 0;
+      _isFlipped = false;
+      _loading = false;
+    });
+    if (items.isNotEmpty && state.autoPlayAudio) {
+      state.audio.speak(items.first.headword);
+    }
+  }
+
+  Future<void> _rate(FsrsRating rating) async {
+    if (_index >= _queue.length) return;
+    final state = context.read<AppState>();
+    final current = _queue[_index];
+    await state.submitReview(current, rating);
+
+    if (!mounted) return;
+    setState(() {
+      _sessionCompleted += 1;
+      if (rating == FsrsRating.again) {
+        // Re-queue forgotten word near the end of this session for reinforcement
+        _queue = [..._queue, current];
+      }
+      _index += 1;
+      _isFlipped = false;
+    });
+
+    if (_index < _queue.length && state.autoPlayAudio) {
+      state.audio.speak(_queue[_index].headword);
+    }
+  }
+
+  Color _relationColor(String type, LangCatPalette p) {
+    switch (type) {
+      case 'synonym':
+        return LangCatColors.good;
+      case 'antonym':
+        return LangCatColors.again;
+      case 'similar_form':
+        return LangCatColors.hard;
+      default:
+        return p.primary;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = LangCatPalette.of(context);
+    final state = context.watch<AppState>();
+    final isDone = !_loading && _index >= _queue.length;
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 10),
+          child: Center(
+            child: LCIconButton(
+              icon: Icons.arrow_back_rounded,
+              size: 38,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ),
+        ),
+        title: Text(
+          widget.wordbookTitle,
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Center(
+              child: LCSelect<String>(
+                title: '切换发音口音',
+                value: state.accentId,
+                compact: true,
+                searchable: true,
+                options: AccentOption.all
+                    .map(
+                      (a) => LCSelectOption<String>(
+                        value: a.id,
+                        label: a.flag,
+                        leadingText: a.flag,
+                        subtitle: '${a.label} · ${a.nativeLabel}',
+                      ),
+                    )
+                    .toList(),
+                onChanged: (id) async {
+                  await state.setAccent(id);
+                  if (_index < _queue.length) {
+                    state.audio.speak(_queue[_index].headword, accentId: id);
+                  }
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : isDone
+                ? _buildDoneState(context, p)
+                : _buildCardSession(context, p, state),
+      ),
+    );
+  }
+
+  Widget _buildDoneState(BuildContext context, LangCatPalette p) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Image.asset(
+                'assets/images/langcat_icon.png',
+                width: 88,
+                height: 88,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              _sessionCompleted > 0 ? '今日任务已完成！' : '当前没有待学词条',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: p.text,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _sessionCompleted > 0
+                  ? '本轮完成 $_sessionCompleted 次巩固，FSRS 已为你安排好下次复习时间。'
+                  : '可以调高每日学习目标，或者切换其他词书继续探索。',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, color: p.textSecondary, height: 1.5),
+            ),
+            const SizedBox(height: 24),
+            LCButton(
+              label: '返回首页',
+              icon: Icons.check_rounded,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCardSession(BuildContext context, LangCatPalette p, AppState state) {
+    final word = _queue[_index];
+    final card = word.card ?? FsrsCard.initial(word.id);
+    final previews = state.fsrs.previewLabels(card);
+    final total = _queue.length;
+    final progress = total <= 0 ? 0.0 : (_index / total).clamp(0.0, 1.0);
+    final phonetic = state.accentId == 'en-US' ? word.phoneticUs : word.phoneticUk;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(child: LCProgressBar(value: progress, height: 7)),
+              const SizedBox(width: 12),
+              Text(
+                '${_index + 1} / $total',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: p.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: LCFlipCard(
+              isFlipped: _isFlipped,
+              onTap: () {
+                if (!_isFlipped) setState(() => _isFlipped = true);
+              },
+              front: _buildFrontCard(p, state, word, phonetic),
+              back: _buildBackCard(p, state, word, phonetic),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (!_isFlipped)
+            LCButton(
+              label: '显示释义与例句',
+              icon: Icons.visibility_rounded,
+              expanded: true,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              onPressed: () => setState(() => _isFlipped = true),
+            )
+          else
+            Row(
+              children: [
+                LCRatingButton(
+                  label: '忘了',
+                  intervalText: previews[FsrsRating.again]!,
+                  color: LangCatColors.again,
+                  softColor: p.isDark ? LangCatColors.againSoftDark : LangCatColors.againSoft,
+                  onTap: () => _rate(FsrsRating.again),
+                ),
+                const SizedBox(width: 8),
+                LCRatingButton(
+                  label: '模糊',
+                  intervalText: previews[FsrsRating.hard]!,
+                  color: LangCatColors.hard,
+                  softColor: p.isDark ? LangCatColors.hardSoftDark : LangCatColors.hardSoft,
+                  onTap: () => _rate(FsrsRating.hard),
+                ),
+                const SizedBox(width: 8),
+                LCRatingButton(
+                  label: '认识',
+                  intervalText: previews[FsrsRating.good]!,
+                  color: LangCatColors.good,
+                  softColor: p.isDark ? LangCatColors.goodSoftDark : LangCatColors.goodSoft,
+                  onTap: () => _rate(FsrsRating.good),
+                ),
+                const SizedBox(width: 8),
+                LCRatingButton(
+                  label: '太简单',
+                  intervalText: previews[FsrsRating.easy]!,
+                  color: LangCatColors.easy,
+                  softColor: p.isDark ? LangCatColors.easySoftDark : LangCatColors.easySoft,
+                  onTap: () => _rate(FsrsRating.easy),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFrontCard(
+    LangCatPalette p,
+    AppState state,
+    WordEntry word,
+    String phonetic,
+  ) {
+    return LCCard(
+      padding: const EdgeInsets.all(28),
+      radius: LangCatRadii.xxl,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              LCBadge(
+                text: word.card == null ? '新词' : '复习',
+                color: word.card == null ? p.primary : LangCatColors.hard,
+              ),
+              const Spacer(),
+              Text(
+                state.activeAccent.label,
+                style: TextStyle(fontSize: 12, color: p.textMuted),
+              ),
+            ],
+          ),
+          const Spacer(),
+          Text(
+            word.headword,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 38,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.8,
+              color: p.text,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            phonetic,
+            style: TextStyle(
+              fontSize: 16,
+              color: p.textMuted,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 22),
+          LCChip(
+            label: '点击朗读 · ${state.activeAccent.flag}',
+            icon: Icons.volume_up_rounded,
+            selected: true,
+            onTap: () => state.audio.speak(word.headword),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          ),
+          const Spacer(),
+          Text(
+            '轻触卡片任意位置翻面回忆释义',
+            style: TextStyle(fontSize: 12, color: p.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBackCard(
+    LangCatPalette p,
+    AppState state,
+    WordEntry word,
+    String phonetic,
+  ) {
+    return LCCard(
+      padding: const EdgeInsets.all(22),
+      radius: LangCatRadii.xxl,
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        word.headword,
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                          color: p.text,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$phonetic  ·  ${word.partOfSpeech}',
+                        style: TextStyle(fontSize: 13, color: p.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                LCIconButton(
+                  icon: Icons.volume_up_rounded,
+                  backgroundColor: p.primarySoft,
+                  iconColor: p.primary,
+                  onPressed: () => state.audio.speak(word.headword),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: p.primarySoft,
+                borderRadius: BorderRadius.circular(LangCatRadii.lg),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    word.meaningZh,
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: p.text,
+                    ),
+                  ),
+                  if (word.definitionEn.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      word.definitionEn,
+                      style: TextStyle(fontSize: 13, color: p.textSecondary, height: 1.4),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (word.examples.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text(
+                '示例句子',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.text),
+              ),
+              const SizedBox(height: 8),
+              ...word.examples.map(
+                (ex) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: p.surfaceAlt,
+                      borderRadius: BorderRadius.circular(LangCatRadii.md),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                ex.sentence,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: p.text,
+                                  height: 1.4,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                ex.translationZh,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: p.textSecondary,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        LCIconButton(
+                          icon: Icons.play_arrow_rounded,
+                          size: 32,
+                          onPressed: () => state.audio.speak(ex.sentence),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (word.relatedWords.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                '相关与相似词汇',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.text),
+              ),
+              const SizedBox(height: 8),
+              ...word.relatedWords.map(
+                (r) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      LCBadge(
+                        text: r.relationLabel,
+                        color: _relationColor(r.relationType, p),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        r.term,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: p.text,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          r.noteZh,
+                          style: TextStyle(fontSize: 12, color: p.textSecondary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

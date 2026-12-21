@@ -1,0 +1,197 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'design_system/design_system.dart';
+import 'screens/home_screen.dart';
+import 'screens/stats_screen.dart';
+import 'screens/settings_screen.dart';
+import 'screens/wordbooks_screen.dart';
+import 'state/app_state.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(statusBarColor: Colors.transparent),
+  );
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => AppState()..init(),
+      child: const LangCatApp(),
+    ),
+  );
+}
+
+class LangCatApp extends StatelessWidget {
+  const LangCatApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final themeMode = context.select<AppState, ThemeMode>((s) => s.themeMode);
+    return MaterialApp(
+      title: 'LangCat',
+      debugShowCheckedModeBanner: false,
+      themeMode: themeMode,
+      theme: LangCatTheme.light(),
+      darkTheme: LangCatTheme.dark(),
+      home: const _AppShell(),
+    );
+  }
+}
+
+class _AppShell extends StatefulWidget {
+  const _AppShell();
+
+  @override
+  State<_AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<_AppShell> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = context.select<AppState, bool>((s) => s.ready);
+    final p = LangCatPalette.of(context);
+
+    if (!ready) {
+      return Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Image.asset(
+                  'assets/images/langcat_icon.png',
+                  width: 82,
+                  height: 82,
+                ),
+              ),
+              const SizedBox(height: 18),
+              const CircularProgressIndicator(strokeWidth: 2.5),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final pages = [
+      HomeScreen(onOpenWordbooks: () => setState(() => _tab = 1)),
+      const WordbooksScreen(),
+      const StatsScreen(),
+      const SettingsScreen(),
+    ];
+
+    return Scaffold(
+      body: IndexedStack(index: _tab, children: pages),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(LangCatRadii.pill),
+            border: Border.all(color: p.border.withValues(alpha: 0.85), width: 1),
+            boxShadow: !p.isDark
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF1A2240).withValues(alpha: 0.08),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _NavItem(
+                icon: Icons.home_rounded,
+                label: '首页',
+                selected: _tab == 0,
+                onTap: () => setState(() => _tab = 0),
+              ),
+              _NavItem(
+                icon: Icons.collections_bookmark_rounded,
+                label: '词书',
+                selected: _tab == 1,
+                onTap: () => setState(() => _tab = 1),
+              ),
+              _NavItem(
+                icon: Icons.bar_chart_rounded,
+                label: '统计',
+                selected: _tab == 2,
+                onTap: () => setState(() => _tab = 2),
+              ),
+              _NavItem(
+                icon: Icons.tune_rounded,
+                label: '设置',
+                selected: _tab == 3,
+                onTap: () => setState(() => _tab = 3),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _NavItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = LangCatPalette.of(context);
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.symmetric(
+          horizontal: selected ? 16 : 12,
+          vertical: 9,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? p.primarySoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(LangCatRadii.pill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 21,
+              color: selected ? p.primary : p.textMuted,
+            ),
+            if (selected) ...[
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  color: p.primary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

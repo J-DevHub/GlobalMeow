@@ -1,0 +1,4652 @@
+{
+  "schema_version": 1,
+  "lang_code": "en",
+  "wordbooks": [
+    {
+      "id": "cet4",
+      "lang_code": "en",
+      "category": "exam",
+      "title": "CET-4 四级核心",
+      "subtitle": "大学英语四级高频词",
+      "description": "精选大学英语四级阅读、听力与写作核心高频词汇，搭配地道例句与近义辨析。",
+      "cover_asset": "assets/covers/cet4.jpg",
+      "accent_hex": "#5B8DEF",
+      "level_tag": "B1-B2",
+      "sort_order": 1,
+      "word_count": 16
+    },
+    {
+      "id": "cet6",
+      "lang_code": "en",
+      "category": "exam",
+      "title": "CET-6 六级进阶",
+      "subtitle": "大学英语六级重点词",
+      "description": "聚焦六级长难句与议论文高频进阶表达，快速打通阅读理解瓶颈。",
+      "cover_asset": "assets/covers/cet6.jpg",
+      "accent_hex": "#6E63E5",
+      "level_tag": "B2-C1",
+      "sort_order": 2,
+      "word_count": 24
+    },
+    {
+      "id": "tem4",
+      "lang_code": "en",
+      "category": "exam",
+      "title": "TEM-4 专四词汇",
+      "subtitle": "英语专业四级核心词",
+      "description": "面向英语专业基础阶段，兼顾文学语感、词形辨析与精准释义。",
+      "cover_asset": "assets/covers/tem4.jpg",
+      "accent_hex": "#2E9C94",
+      "level_tag": "B2-C1",
+      "sort_order": 3,
+      "word_count": 10
+    },
+    {
+      "id": "tem8",
+      "lang_code": "en",
+      "category": "exam",
+      "title": "TEM-8 专八精通",
+      "subtitle": "英语专业八级高阶词",
+      "description": "涵盖高级报刊评论、文学批评与翻译常见高难度词汇。",
+      "cover_asset": "assets/covers/tem8.jpg",
+      "accent_hex": "#9E5B7D",
+      "level_tag": "C1-C2",
+      "sort_order": 4,
+      "word_count": 18
+    },
+    {
+      "id": "kaoyan",
+      "lang_code": "en",
+      "category": "exam",
+      "title": "考研英语核心",
+      "subtitle": "真题高频必背词",
+      "description": "围绕历年考研阅读真题语境提炼，突出熟词僻义与形近词对比。",
+      "cover_asset": "assets/covers/kaoyan.jpg",
+      "accent_hex": "#D97A57",
+      "level_tag": "B2-C1",
+      "sort_order": 5,
+      "word_count": 15
+    },
+    {
+      "id": "tech",
+      "lang_code": "en",
+      "category": "domain",
+      "title": "科技与编程 Tech",
+      "subtitle": "软件工程与 AI 实用词",
+      "description": "程序员、产品经理与 AI 爱好者必备英文文档、架构与前沿技术词汇。",
+      "cover_asset": "assets/covers/tech.jpg",
+      "accent_hex": "#2F7FA3",
+      "level_tag": "Tech",
+      "sort_order": 6,
+      "word_count": 23
+    },
+    {
+      "id": "business",
+      "lang_code": "en",
+      "category": "domain",
+      "title": "商业与管理 Business",
+      "subtitle": "职场沟通与商业战略",
+      "description": "覆盖邮件汇报、产品增长、组织管理与谈判场景的地道商业英语。",
+      "cover_asset": "assets/covers/business.jpg",
+      "accent_hex": "#6E8098",
+      "level_tag": "Biz",
+      "sort_order": 7,
+      "word_count": 24
+    },
+    {
+      "id": "finance",
+      "lang_code": "en",
+      "category": "domain",
+      "title": "金融与经济 Finance",
+      "subtitle": "投资市场与宏观经济",
+      "description": "解读财报、央行政策、资本市场与风控模型的高频金融术语。",
+      "cover_asset": "assets/covers/finance.jpg",
+      "accent_hex": "#1F7A5C",
+      "level_tag": "Fin",
+      "sort_order": 8,
+      "word_count": 15
+    },
+    {
+      "id": "ielts",
+      "lang_code": "en",
+      "category": "abroad",
+      "title": "雅思核心 IELTS",
+      "subtitle": "听说读写高分词汇",
+      "description": "兼顾学术阅读与口语自然表达，助你摆脱中式重复用词。",
+      "cover_asset": "assets/covers/ielts.jpg",
+      "accent_hex": "#C06B74",
+      "level_tag": "6.5-8.0",
+      "sort_order": 9,
+      "word_count": 22
+    },
+    {
+      "id": "toefl",
+      "lang_code": "en",
+      "category": "abroad",
+      "title": "托福学术 TOEFL",
+      "subtitle": "北美校园与讲座高频词",
+      "description": "覆盖自然科学、社会科学与校园讨论中的核心学术词汇。",
+      "cover_asset": "assets/covers/toefl.jpg",
+      "accent_hex": "#5C8EC9",
+      "level_tag": "95-115",
+      "sort_order": 10,
+      "word_count": 16
+    },
+    {
+      "id": "gre",
+      "lang_code": "en",
+      "category": "abroad",
+      "title": "GRE 高阶词汇",
+      "subtitle": "学术思辨与逻辑填空",
+      "description": "聚焦精准情感色彩、逻辑关系与高阶抽象概念词汇。",
+      "cover_asset": "assets/covers/gre.jpg",
+      "accent_hex": "#B89146",
+      "level_tag": "C2",
+      "sort_order": 11,
+      "word_count": 18
+    }
+  ],
+  "words": [
+    {
+      "id": "en_adapt",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "adapt",
+      "phonetic_uk": "/əˈdæpt/",
+      "phonetic_us": "/əˈdæpt/",
+      "part_of_speech": "v.",
+      "meaning_zh": "适应；改编",
+      "definition_en": "To adjust to new conditions or modify for a new purpose.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4",
+        "kaoyan"
+      ],
+      "examples": [
+        {
+          "sentence": "She quickly adapted to the fast pace of London life.",
+          "translation_zh": "她很快适应了伦敦快节奏的生活。",
+          "source_tag": "日常"
+        },
+        {
+          "sentence": "The novel was adapted into a popular radio drama.",
+          "translation_zh": "这部小说被改编成了一部受欢迎的广播剧。",
+          "source_tag": "真题"
+        }
+      ],
+      "related": [
+        {
+          "term": "adopt",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：收养、采用"
+        },
+        {
+          "term": "adept",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：熟练的"
+        },
+        {
+          "term": "adjust",
+          "relation_type": "synonym",
+          "note_zh": "调整、适应"
+        }
+      ]
+    },
+    {
+      "id": "en_adequate",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "adequate",
+      "phonetic_uk": "/ˈædɪkwət/",
+      "phonetic_us": "/ˈædɪkwət/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "足够的；适当的",
+      "definition_en": "Satisfactory or acceptable in quality or quantity.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4",
+        "ielts"
+      ],
+      "examples": [
+        {
+          "sentence": "Make sure you get adequate sleep before the exam.",
+          "translation_zh": "考试前务必保证充足的睡眠。",
+          "source_tag": "生活"
+        },
+        {
+          "sentence": "The budget is barely adequate to cover travel costs.",
+          "translation_zh": "这笔预算勉强够支付差旅费用。",
+          "source_tag": "职场"
+        }
+      ],
+      "related": [
+        {
+          "term": "sufficient",
+          "relation_type": "synonym",
+          "note_zh": "充分的（更正式）"
+        },
+        {
+          "term": "inadequate",
+          "relation_type": "antonym",
+          "note_zh": "不充足的"
+        },
+        {
+          "term": "abundant",
+          "relation_type": "synonym",
+          "note_zh": "丰富的、充裕的"
+        }
+      ]
+    },
+    {
+      "id": "en_ambiguous",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "ambiguous",
+      "phonetic_uk": "/æmˈbɪɡjuəs/",
+      "phonetic_us": "/æmˈbɪɡjuəs/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "模棱两可的；含糊的",
+      "definition_en": "Open to more than one interpretation; not having one obvious meaning.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet6",
+        "kaoyan",
+        "ielts"
+      ],
+      "examples": [
+        {
+          "sentence": "His reply was deliberately ambiguous to keep all options open.",
+          "translation_zh": "他的回答故意含糊其辞，以便保留所有选择。",
+          "source_tag": "阅读"
+        },
+        {
+          "sentence": "Avoid ambiguous wording in legal agreements.",
+          "translation_zh": "在法律协议中要避免使用歧义表述。",
+          "source_tag": "商务"
+        }
+      ],
+      "related": [
+        {
+          "term": "vague",
+          "relation_type": "synonym",
+          "note_zh": "模糊不清的"
+        },
+        {
+          "term": "explicit",
+          "relation_type": "antonym",
+          "note_zh": "明确的、清晰的"
+        },
+        {
+          "term": "ambitious",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：有野心的"
+        }
+      ]
+    },
+    {
+      "id": "en_approach",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "approach",
+      "phonetic_uk": "/əˈprəʊtʃ/",
+      "phonetic_us": "/əˈproʊtʃ/",
+      "part_of_speech": "v./n.",
+      "meaning_zh": "接近；方法",
+      "definition_en": "Come near to; a way of dealing with a situation or problem.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4",
+        "business"
+      ],
+      "examples": [
+        {
+          "sentence": "We need a fresh approach to customer onboarding.",
+          "translation_zh": "我们需要一种全新的客户引导方式。",
+          "source_tag": "职场"
+        },
+        {
+          "sentence": "Winter is approaching faster than expected.",
+          "translation_zh": "冬天比预期来得更快。",
+          "source_tag": "日常"
+        }
+      ],
+      "related": [
+        {
+          "term": "method",
+          "relation_type": "synonym",
+          "note_zh": "方法、体系"
+        },
+        {
+          "term": "strategy",
+          "relation_type": "synonym",
+          "note_zh": "策略（更宏观）"
+        },
+        {
+          "term": "reproach",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：责备"
+        }
+      ]
+    },
+    {
+      "id": "en_crucial",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "crucial",
+      "phonetic_uk": "/ˈkruːʃəl/",
+      "phonetic_us": "/ˈkruːʃəl/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "至关重要的",
+      "definition_en": "Decisive or critical, especially in the success or failure of something.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4",
+        "ielts",
+        "toefl"
+      ],
+      "examples": [
+        {
+          "sentence": "Clear communication is crucial for remote teams.",
+          "translation_zh": "清晰的沟通对远程团队至关重要。",
+          "source_tag": "职场"
+        },
+        {
+          "sentence": "The first twenty-four hours are crucial for recovery.",
+          "translation_zh": "最初的二十四小时对康复非常关键。",
+          "source_tag": "阅读"
+        }
+      ],
+      "related": [
+        {
+          "term": "vital",
+          "relation_type": "synonym",
+          "note_zh": "必不可少的"
+        },
+        {
+          "term": "trivial",
+          "relation_type": "antonym",
+          "note_zh": "琐碎的、无关紧要的"
+        },
+        {
+          "term": "pivotal",
+          "relation_type": "synonym",
+          "note_zh": "关键性的、枢纽的"
+        }
+      ]
+    },
+    {
+      "id": "en_decade",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "decade",
+      "phonetic_uk": "/ˈdekeɪd/",
+      "phonetic_us": "/ˈdekeɪd/",
+      "part_of_speech": "n.",
+      "meaning_zh": "十年",
+      "definition_en": "A period of ten years.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4",
+        "toefl"
+      ],
+      "examples": [
+        {
+          "sentence": "Renewable energy costs dropped sharply over the past decade.",
+          "translation_zh": "过去十年里，可再生能源成本大幅下降。",
+          "source_tag": "新闻"
+        },
+        {
+          "sentence": "They have collaborated closely for nearly two decades.",
+          "translation_zh": "他们已紧密合作了近二十年。",
+          "source_tag": "阅读"
+        }
+      ],
+      "related": [
+        {
+          "term": "century",
+          "relation_type": "related",
+          "note_zh": "百年"
+        },
+        {
+          "term": "millennium",
+          "relation_type": "related",
+          "note_zh": "千年"
+        },
+        {
+          "term": "decadent",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：颓废的"
+        }
+      ]
+    },
+    {
+      "id": "en_efficient",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "efficient",
+      "phonetic_uk": "/ɪˈfɪʃənt/",
+      "phonetic_us": "/ɪˈfɪʃənt/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "高效的；有能力的",
+      "definition_en": "Achieving maximum productivity with minimum wasted effort or expense.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4",
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "The new indexing algorithm is far more efficient.",
+          "translation_zh": "新的索引算法高效得多。",
+          "source_tag": "技术"
+        },
+        {
+          "sentence": "Public transport offers an efficient way to commute.",
+          "translation_zh": "公共交通提供了一种高效的通勤方式。",
+          "source_tag": "日常"
+        }
+      ],
+      "related": [
+        {
+          "term": "effective",
+          "relation_type": "similar_form",
+          "note_zh": "近义辨析：侧重有效果"
+        },
+        {
+          "term": "inefficient",
+          "relation_type": "antonym",
+          "note_zh": "低效的"
+        },
+        {
+          "term": "proficient",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：精通的"
+        }
+      ]
+    },
+    {
+      "id": "en_enhance",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "enhance",
+      "phonetic_uk": "/ɪnˈhɑːns/",
+      "phonetic_us": "/ɪnˈhæns/",
+      "part_of_speech": "v.",
+      "meaning_zh": "提升；增强",
+      "definition_en": "Intensify, increase, or further improve the quality or value of something.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4",
+        "cet6",
+        "ielts"
+      ],
+      "examples": [
+        {
+          "sentence": "Subtle animations enhance the overall user experience.",
+          "translation_zh": "克制的微动效能提升整体用户体验。",
+          "source_tag": "设计"
+        },
+        {
+          "sentence": "Regular reading enhances vocabulary retention.",
+          "translation_zh": "坚持阅读能增强词汇记忆。",
+          "source_tag": "学习"
+        }
+      ],
+      "related": [
+        {
+          "term": "boost",
+          "relation_type": "synonym",
+          "note_zh": "推动、大幅提高"
+        },
+        {
+          "term": "diminish",
+          "relation_type": "antonym",
+          "note_zh": "削弱、减少"
+        },
+        {
+          "term": "improve",
+          "relation_type": "synonym",
+          "note_zh": "改善"
+        }
+      ]
+    },
+    {
+      "id": "en_essential",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "essential",
+      "phonetic_uk": "/ɪˈsenʃəl/",
+      "phonetic_us": "/ɪˈsenʃəl/",
+      "part_of_speech": "adj./n.",
+      "meaning_zh": "必要的；本质的；要素",
+      "definition_en": "Absolutely necessary; extremely important.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4"
+      ],
+      "examples": [
+        {
+          "sentence": "Offline access is essential for travellers without roaming data.",
+          "translation_zh": "对于没有漫游流量的旅行者来说，离线访问至关重要。",
+          "source_tag": "产品"
+        },
+        {
+          "sentence": "She packed only the essentials for a weekend trip.",
+          "translation_zh": "她只为周末短途旅行收拾了必需品。",
+          "source_tag": "生活"
+        }
+      ],
+      "related": [
+        {
+          "term": "indispensable",
+          "relation_type": "synonym",
+          "note_zh": "不可或缺的"
+        },
+        {
+          "term": "optional",
+          "relation_type": "antonym",
+          "note_zh": "可选的"
+        },
+        {
+          "term": "essence",
+          "relation_type": "derived",
+          "note_zh": "名词：本质、精华"
+        }
+      ]
+    },
+    {
+      "id": "en_flexible",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "flexible",
+      "phonetic_uk": "/ˈfleksəbl/",
+      "phonetic_us": "/ˈfleksəbl/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "灵活的；有弹性的",
+      "definition_en": "Able to change easily according to the situation; capable of bending.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4",
+        "business"
+      ],
+      "examples": [
+        {
+          "sentence": "Flexible working hours have boosted employee morale.",
+          "translation_zh": "弹性工作时间提升了员工士气。",
+          "source_tag": "职场"
+        },
+        {
+          "sentence": "Keep your study schedule flexible enough to avoid burnout.",
+          "translation_zh": "让学习计划保持灵活，以免精疲力竭。",
+          "source_tag": "学习"
+        }
+      ],
+      "related": [
+        {
+          "term": "rigid",
+          "relation_type": "antonym",
+          "note_zh": "僵化的、死板的"
+        },
+        {
+          "term": "versatile",
+          "relation_type": "synonym",
+          "note_zh": "多才多艺的、通用的"
+        },
+        {
+          "term": "adaptable",
+          "relation_type": "synonym",
+          "note_zh": "适应力强的"
+        }
+      ]
+    },
+    {
+      "id": "en_generate",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "generate",
+      "phonetic_uk": "/ˈdʒenəreɪt/",
+      "phonetic_us": "/ˈdʒenəreɪt/",
+      "part_of_speech": "v.",
+      "meaning_zh": "产生；生成",
+      "definition_en": "Cause something to arise or come about; produce energy or data.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4",
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "The pipeline generates clean audio files automatically.",
+          "translation_zh": "该流水线会自动生成清晰的音频文件。",
+          "source_tag": "技术"
+        },
+        {
+          "sentence": "Wind turbines generate electricity without carbon emissions.",
+          "translation_zh": "风力涡轮机发电不产生碳排放。",
+          "source_tag": "科普"
+        }
+      ],
+      "related": [
+        {
+          "term": "produce",
+          "relation_type": "synonym",
+          "note_zh": "生产、产出"
+        },
+        {
+          "term": "consume",
+          "relation_type": "antonym",
+          "note_zh": "消耗"
+        },
+        {
+          "term": "generic",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：通用的"
+        }
+      ]
+    },
+    {
+      "id": "en_incentive",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "incentive",
+      "phonetic_uk": "/ɪnˈsentɪv/",
+      "phonetic_us": "/ɪnˈsentɪv/",
+      "part_of_speech": "n.",
+      "meaning_zh": "激励；刺激因素",
+      "definition_en": "A thing that motivates or encourages someone to do something.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4",
+        "cet6",
+        "finance"
+      ],
+      "examples": [
+        {
+          "sentence": "Tax incentives encourage investment in green technology.",
+          "translation_zh": "税收激励政策鼓励了对绿色技术的投资。",
+          "source_tag": "经济"
+        },
+        {
+          "sentence": "Daily streaks serve as a gentle incentive to keep learning.",
+          "translation_zh": "连续打卡是鼓励坚持学习的温柔激励。",
+          "source_tag": "产品"
+        }
+      ],
+      "related": [
+        {
+          "term": "motivation",
+          "relation_type": "synonym",
+          "note_zh": "动机、动力"
+        },
+        {
+          "term": "deterrent",
+          "relation_type": "antonym",
+          "note_zh": "威慑、阻碍因素"
+        },
+        {
+          "term": "stimulate",
+          "relation_type": "synonym",
+          "note_zh": "刺激（动词）"
+        }
+      ]
+    },
+    {
+      "id": "en_maintain",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "maintain",
+      "phonetic_uk": "/meɪnˈteɪn/",
+      "phonetic_us": "/meɪnˈteɪn/",
+      "part_of_speech": "v.",
+      "meaning_zh": "维持；保养；主张",
+      "definition_en": "Keep something at the same level or condition; state firmly.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4"
+      ],
+      "examples": [
+        {
+          "sentence": "It is easier to maintain a habit than to restart it.",
+          "translation_zh": "维持一个习惯比重新开始更容易。",
+          "source_tag": "生活"
+        },
+        {
+          "sentence": "Engineers must maintain clear API documentation.",
+          "translation_zh": "工程师必须维护清晰的接口文档。",
+          "source_tag": "技术"
+        }
+      ],
+      "related": [
+        {
+          "term": "sustain",
+          "relation_type": "synonym",
+          "note_zh": "持续维持"
+        },
+        {
+          "term": "abandon",
+          "relation_type": "antonym",
+          "note_zh": "放弃"
+        },
+        {
+          "term": "maintenance",
+          "relation_type": "derived",
+          "note_zh": "名词：维护、保养"
+        }
+      ]
+    },
+    {
+      "id": "en_negotiate",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "negotiate",
+      "phonetic_uk": "/nɪˈɡəʊʃieɪt/",
+      "phonetic_us": "/nɪˈɡoʊʃieɪt/",
+      "part_of_speech": "v.",
+      "meaning_zh": "谈判；协商",
+      "definition_en": "Try to reach an agreement or compromise by discussion.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4",
+        "business"
+      ],
+      "examples": [
+        {
+          "sentence": "Both sides met in Geneva to negotiate a trade agreement.",
+          "translation_zh": "双方在日内瓦会面以谈判贸易协定。",
+          "source_tag": "新闻"
+        },
+        {
+          "sentence": "She negotiated a fairer contract with the supplier.",
+          "translation_zh": "她与供应商谈妥了一份更公平的合同。",
+          "source_tag": "职场"
+        }
+      ],
+      "related": [
+        {
+          "term": "compromise",
+          "relation_type": "related",
+          "note_zh": "妥协、折中"
+        },
+        {
+          "term": "mediate",
+          "relation_type": "synonym",
+          "note_zh": "调解"
+        },
+        {
+          "term": "navigate",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：导航、应对"
+        }
+      ]
+    },
+    {
+      "id": "en_perspective",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "perspective",
+      "phonetic_uk": "/pəˈspektɪv/",
+      "phonetic_us": "/pərˈspektɪv/",
+      "part_of_speech": "n.",
+      "meaning_zh": "视角；观点；透视",
+      "definition_en": "A particular attitude toward or way of regarding something.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4",
+        "cet6",
+        "ielts"
+      ],
+      "examples": [
+        {
+          "sentence": "Hearing different accents broadens your cultural perspective.",
+          "translation_zh": "听不同的口音能拓宽你的文化视角。",
+          "source_tag": "学习"
+        },
+        {
+          "sentence": "Try to put this setback into perspective.",
+          "translation_zh": "试着客观看待这次挫折。",
+          "source_tag": "心理"
+        }
+      ],
+      "related": [
+        {
+          "term": "viewpoint",
+          "relation_type": "synonym",
+          "note_zh": "观点"
+        },
+        {
+          "term": "prospective",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：预期的、未来的"
+        },
+        {
+          "term": "insight",
+          "relation_type": "synonym",
+          "note_zh": "洞察力"
+        }
+      ]
+    },
+    {
+      "id": "en_significant",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "significant",
+      "phonetic_uk": "/sɪɡˈnɪfɪkənt/",
+      "phonetic_us": "/sɪɡˈnɪfɪkənt/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "显著的；重要的",
+      "definition_en": "Sufficiently great or important to be worthy of attention.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet4",
+        "toefl"
+      ],
+      "examples": [
+        {
+          "sentence": "There was a significant improvement in listening accuracy.",
+          "translation_zh": "听力准确率有了显著提升。",
+          "source_tag": "学习"
+        },
+        {
+          "sentence": "The change will have a significant impact on small businesses.",
+          "translation_zh": "这一变化将对小企业产生重大影响。",
+          "source_tag": "新闻"
+        }
+      ],
+      "related": [
+        {
+          "term": "substantial",
+          "relation_type": "synonym",
+          "note_zh": "可观的、实质性的"
+        },
+        {
+          "term": "negligible",
+          "relation_type": "antonym",
+          "note_zh": "可忽略的"
+        },
+        {
+          "term": "signify",
+          "relation_type": "derived",
+          "note_zh": "动词：表明、意味"
+        }
+      ]
+    },
+    {
+      "id": "en_alleviate",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "alleviate",
+      "phonetic_uk": "/əˈliːvieɪt/",
+      "phonetic_us": "/əˈliːvieɪt/",
+      "part_of_speech": "v.",
+      "meaning_zh": "缓解；减轻",
+      "definition_en": "Make suffering, deficiency, or a problem less severe.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet6",
+        "ielts"
+      ],
+      "examples": [
+        {
+          "sentence": "Spaced repetition helps alleviate last-minute exam anxiety.",
+          "translation_zh": "间隔重复有助于缓解考前临时抱佛脚的焦虑。",
+          "source_tag": "学习"
+        },
+        {
+          "sentence": "New bus lanes were built to alleviate rush-hour congestion.",
+          "translation_zh": "修建了新的公交专用道以缓解高峰期拥堵。",
+          "source_tag": "社会"
+        }
+      ],
+      "related": [
+        {
+          "term": "mitigate",
+          "relation_type": "synonym",
+          "note_zh": "减轻、缓和"
+        },
+        {
+          "term": "aggravate",
+          "relation_type": "antonym",
+          "note_zh": "加重、恶化"
+        },
+        {
+          "term": "relieve",
+          "relation_type": "synonym",
+          "note_zh": "解除（疼痛/压力）"
+        }
+      ]
+    },
+    {
+      "id": "en_coherent",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "coherent",
+      "phonetic_uk": "/kəʊˈhɪərənt/",
+      "phonetic_us": "/koʊˈhɪrənt/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "连贯的；清晰的",
+      "definition_en": "Logical and consistent; easy to understand.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet6",
+        "toefl",
+        "ielts"
+      ],
+      "examples": [
+        {
+          "sentence": "She presented a coherent argument backed by real data.",
+          "translation_zh": "她提出了有真实数据支撑的连贯论点。",
+          "source_tag": "写作"
+        },
+        {
+          "sentence": "Try to keep the design system visually coherent across screens.",
+          "translation_zh": "让设计系统在不同页面间保持视觉连贯。",
+          "source_tag": "设计"
+        }
+      ],
+      "related": [
+        {
+          "term": "consistent",
+          "relation_type": "synonym",
+          "note_zh": "一致的"
+        },
+        {
+          "term": "incoherent",
+          "relation_type": "antonym",
+          "note_zh": "语无伦次的"
+        },
+        {
+          "term": "inherent",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：固有的"
+        }
+      ]
+    },
+    {
+      "id": "en_deteriorate",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "deteriorate",
+      "phonetic_uk": "/dɪˈtɪəriəreɪt/",
+      "phonetic_us": "/dɪˈtɪriəreɪt/",
+      "part_of_speech": "v.",
+      "meaning_zh": "恶化；退化",
+      "definition_en": "Become progressively worse.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet6",
+        "kaoyan"
+      ],
+      "examples": [
+        {
+          "sentence": "Air quality tends to deteriorate during stagnant winter days.",
+          "translation_zh": "在空气不流通的冬日，空气质量往往会恶化。",
+          "source_tag": "环境"
+        },
+        {
+          "sentence": "Relations between the partners began to deteriorate.",
+          "translation_zh": "合作伙伴之间的关系开始恶化。",
+          "source_tag": "新闻"
+        }
+      ],
+      "related": [
+        {
+          "term": "worsen",
+          "relation_type": "synonym",
+          "note_zh": "变糟"
+        },
+        {
+          "term": "improve",
+          "relation_type": "antonym",
+          "note_zh": "改善"
+        },
+        {
+          "term": "degenerate",
+          "relation_type": "synonym",
+          "note_zh": "堕落、退化"
+        }
+      ]
+    },
+    {
+      "id": "en_elaborate",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "elaborate",
+      "phonetic_uk": "/ɪˈlæbərət/",
+      "phonetic_us": "/ɪˈlæbərət/",
+      "part_of_speech": "adj./v.",
+      "meaning_zh": "精巧的；详述",
+      "definition_en": "Involving many carefully arranged parts; develop in detail.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet6",
+        "tem4"
+      ],
+      "examples": [
+        {
+          "sentence": "Could you elaborate on how the forgetting curve is tuned?",
+          "translation_zh": "你能详细说明一下遗忘曲线是怎么调参的吗？",
+          "source_tag": "技术"
+        },
+        {
+          "sentence": "They prepared an elaborate welcome ceremony.",
+          "translation_zh": "他们准备了一场精心安排的欢迎仪式。",
+          "source_tag": "文化"
+        }
+      ],
+      "related": [
+        {
+          "term": "intricate",
+          "relation_type": "synonym",
+          "note_zh": "错综复杂的"
+        },
+        {
+          "term": "concise",
+          "relation_type": "antonym",
+          "note_zh": "简明的"
+        },
+        {
+          "term": "collaborate",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：合作"
+        }
+      ]
+    },
+    {
+      "id": "en_fluctuate",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "fluctuate",
+      "phonetic_uk": "/ˈflʌktʃueɪt/",
+      "phonetic_us": "/ˈflʌktʃueɪt/",
+      "part_of_speech": "v.",
+      "meaning_zh": "波动；起伏",
+      "definition_en": "Rise and fall irregularly in number or amount.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet6",
+        "finance",
+        "ielts"
+      ],
+      "examples": [
+        {
+          "sentence": "Oil prices tend to fluctuate sharply amid geopolitical news.",
+          "translation_zh": "地缘政治消息往往会导致油价剧烈波动。",
+          "source_tag": "金融"
+        },
+        {
+          "sentence": "Your daily review count may fluctuate with your accuracy.",
+          "translation_zh": "每日复习量会随你的准确率而波动。",
+          "source_tag": "算法"
+        }
+      ],
+      "related": [
+        {
+          "term": "oscillate",
+          "relation_type": "synonym",
+          "note_zh": "振荡、摇摆"
+        },
+        {
+          "term": "stabilize",
+          "relation_type": "antonym",
+          "note_zh": "趋于稳定"
+        },
+        {
+          "term": "surge",
+          "relation_type": "related",
+          "note_zh": "激增"
+        }
+      ]
+    },
+    {
+      "id": "en_hierarchy",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "hierarchy",
+      "phonetic_uk": "/ˈhaɪərɑːki/",
+      "phonetic_us": "/ˈhaɪərɑːrki/",
+      "part_of_speech": "n.",
+      "meaning_zh": "层级；等级制度",
+      "definition_en": "A system in which members or concepts are ranked by importance.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet6",
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "A clear visual hierarchy guides the reader's eye naturally.",
+          "translation_zh": "清晰的视觉层级能自然地引导读者视线。",
+          "source_tag": "设计"
+        },
+        {
+          "sentence": "The startup intentionally kept its management hierarchy flat.",
+          "translation_zh": "这家初创公司有意保持扁平的管理层级。",
+          "source_tag": "职场"
+        }
+      ],
+      "related": [
+        {
+          "term": "tier",
+          "relation_type": "synonym",
+          "note_zh": "层级、档位"
+        },
+        {
+          "term": "taxonomy",
+          "relation_type": "related",
+          "note_zh": "分类体系"
+        },
+        {
+          "term": "structure",
+          "relation_type": "synonym",
+          "note_zh": "结构"
+        }
+      ]
+    },
+    {
+      "id": "en_inevitable",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "inevitable",
+      "phonetic_uk": "/ɪnˈevɪtəbl/",
+      "phonetic_us": "/ɪnˈevɪtəbl/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "不可避免的",
+      "definition_en": "Certain to happen; unavoidable.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet6",
+        "kaoyan"
+      ],
+      "examples": [
+        {
+          "sentence": "Forgetting some words over time is completely inevitable.",
+          "translation_zh": "随着时间推移忘记部分单词是完全不可避免的。",
+          "source_tag": "学习"
+        },
+        {
+          "sentence": "Further automation in logistics seems inevitable.",
+          "translation_zh": "物流领域的进一步自动化似乎不可避免。",
+          "source_tag": "商业"
+        }
+      ],
+      "related": [
+        {
+          "term": "unavoidable",
+          "relation_type": "synonym",
+          "note_zh": "无法避免的"
+        },
+        {
+          "term": "preventable",
+          "relation_type": "antonym",
+          "note_zh": "可预防的"
+        },
+        {
+          "term": "evitable",
+          "relation_type": "antonym",
+          "note_zh": "可避免的"
+        }
+      ]
+    },
+    {
+      "id": "en_legitimate",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "legitimate",
+      "phonetic_uk": "/lɪˈdʒɪtɪmət/",
+      "phonetic_us": "/lɪˈdʒɪtɪmət/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "合法的；合理的",
+      "definition_en": "Conforming to the law or rules; able to be defended with logic.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet6",
+        "business"
+      ],
+      "examples": [
+        {
+          "sentence": "Users raised legitimate concerns about cloud privacy.",
+          "translation_zh": "用户对云端隐私提出了合理的担忧。",
+          "source_tag": "产品"
+        },
+        {
+          "sentence": "Make sure the software comes from a legitimate source.",
+          "translation_zh": "请确保软件来自正规合法来源。",
+          "source_tag": "安全"
+        }
+      ],
+      "related": [
+        {
+          "term": "valid",
+          "relation_type": "synonym",
+          "note_zh": "有效的、正当的"
+        },
+        {
+          "term": "illicit",
+          "relation_type": "antonym",
+          "note_zh": "非法的"
+        },
+        {
+          "term": "authentic",
+          "relation_type": "synonym",
+          "note_zh": "真实的"
+        }
+      ]
+    },
+    {
+      "id": "en_paradox",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "paradox",
+      "phonetic_uk": "/ˈpærədɒks/",
+      "phonetic_us": "/ˈpærədɑːks/",
+      "part_of_speech": "n.",
+      "meaning_zh": "悖论；矛盾现象",
+      "definition_en": "A seemingly absurd statement or situation that may prove true.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet6",
+        "tem8",
+        "gre"
+      ],
+      "examples": [
+        {
+          "sentence": "It is a paradox that having fewer options often makes us happier.",
+          "translation_zh": "选择更少反而更快乐，这是一个悖论。",
+          "source_tag": "心理"
+        },
+        {
+          "sentence": "The productivity paradox puzzled economists for decades.",
+          "translation_zh": "生产率悖论困扰了经济学家几十年。",
+          "source_tag": "经济"
+        }
+      ],
+      "related": [
+        {
+          "term": "contradiction",
+          "relation_type": "synonym",
+          "note_zh": "矛盾"
+        },
+        {
+          "term": "irony",
+          "relation_type": "related",
+          "note_zh": "反讽"
+        },
+        {
+          "term": "paradigm",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：范式"
+        }
+      ]
+    },
+    {
+      "id": "en_pragmatic",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "pragmatic",
+      "phonetic_uk": "/præɡˈmætɪk/",
+      "phonetic_us": "/præɡˈmætɪk/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "务实的；重实效的",
+      "definition_en": "Dealing with things sensibly and realistically.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet6",
+        "business",
+        "kaoyan"
+      ],
+      "examples": [
+        {
+          "sentence": "They took a pragmatic approach to shipping the first release.",
+          "translation_zh": "他们在发布第一版时采取了务实的方法。",
+          "source_tag": "工程"
+        },
+        {
+          "sentence": "Good engineers balance idealism with pragmatic trade-offs.",
+          "translation_zh": "优秀的工程师会在理想主义与务实权衡间找平衡。",
+          "source_tag": "职场"
+        }
+      ],
+      "related": [
+        {
+          "term": "practical",
+          "relation_type": "synonym",
+          "note_zh": "实际的"
+        },
+        {
+          "term": "idealistic",
+          "relation_type": "antonym",
+          "note_zh": "理想主义的"
+        },
+        {
+          "term": "dogmatic",
+          "relation_type": "antonym",
+          "note_zh": "教条的"
+        }
+      ]
+    },
+    {
+      "id": "en_subsequent",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "subsequent",
+      "phonetic_uk": "/ˈsʌbsɪkwənt/",
+      "phonetic_us": "/ˈsʌbsɪkwənt/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "随后的；后来的",
+      "definition_en": "Coming after something in time; following.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet6",
+        "toefl"
+      ],
+      "examples": [
+        {
+          "sentence": "Subsequent updates will support German and Japanese.",
+          "translation_zh": "后续更新将支持德语和日语。",
+          "source_tag": "产品"
+        },
+        {
+          "sentence": "The initial test failed, yet subsequent runs passed smoothly.",
+          "translation_zh": "初次测试失败，但随后的运行都顺利通过。",
+          "source_tag": "技术"
+        }
+      ],
+      "related": [
+        {
+          "term": "following",
+          "relation_type": "synonym",
+          "note_zh": "接下来的"
+        },
+        {
+          "term": "prior",
+          "relation_type": "antonym",
+          "note_zh": "先前的"
+        },
+        {
+          "term": "consequent",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：作为结果的"
+        }
+      ]
+    },
+    {
+      "id": "en_vulnerable",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "vulnerable",
+      "phonetic_uk": "/ˈvʌlnərəbl/",
+      "phonetic_us": "/ˈvʌlnərəbl/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "脆弱的；易受攻击的",
+      "definition_en": "Exposed to the possibility of being attacked or harmed.",
+      "frequency_rank": 1000,
+      "books": [
+        "cet6",
+        "ielts"
+      ],
+      "examples": [
+        {
+          "sentence": "Unpatched servers remain vulnerable to automated exploits.",
+          "translation_zh": "未打补丁的服务器仍易受自动化漏洞攻击。",
+          "source_tag": "安全"
+        },
+        {
+          "sentence": "Coastal cities are increasingly vulnerable to rising seas.",
+          "translation_zh": "沿海城市越来越容易受到海平面上升的影响。",
+          "source_tag": "环境"
+        }
+      ],
+      "related": [
+        {
+          "term": "susceptible",
+          "relation_type": "synonym",
+          "note_zh": "易受影响的"
+        },
+        {
+          "term": "resilient",
+          "relation_type": "antonym",
+          "note_zh": "有韧性的、能恢复的"
+        },
+        {
+          "term": "exposed",
+          "relation_type": "synonym",
+          "note_zh": "暴露在外的"
+        }
+      ]
+    },
+    {
+      "id": "en_eloquent",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "eloquent",
+      "phonetic_uk": "/ˈeləkwənt/",
+      "phonetic_us": "/ˈeləkwənt/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "雄辩的；富有表现力的",
+      "definition_en": "Fluent or persuasive in speaking or writing.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem4",
+        "gre"
+      ],
+      "examples": [
+        {
+          "sentence": "She delivered an eloquent speech on open-source ethics.",
+          "translation_zh": "她发表了一场关于开源伦理的精彩演讲。",
+          "source_tag": "演讲"
+        },
+        {
+          "sentence": "His silence was more eloquent than any apology.",
+          "translation_zh": "他的沉默比任何道歉都更有力量。",
+          "source_tag": "文学"
+        }
+      ],
+      "related": [
+        {
+          "term": "articulate",
+          "relation_type": "synonym",
+          "note_zh": "表达清晰的"
+        },
+        {
+          "term": "inarticulate",
+          "relation_type": "antonym",
+          "note_zh": "不善言辞的"
+        },
+        {
+          "term": "persuasive",
+          "relation_type": "synonym",
+          "note_zh": "有说服力的"
+        }
+      ]
+    },
+    {
+      "id": "en_empathy",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "empathy",
+      "phonetic_uk": "/ˈempəθi/",
+      "phonetic_us": "/ˈempəθi/",
+      "part_of_speech": "n.",
+      "meaning_zh": "共情；同理心",
+      "definition_en": "The ability to understand and share the feelings of another.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem4",
+        "ielts",
+        "business"
+      ],
+      "examples": [
+        {
+          "sentence": "Great product design begins with deep empathy for learners.",
+          "translation_zh": "出色的产品设计始于对学习者深切的同理心。",
+          "source_tag": "设计"
+        },
+        {
+          "sentence": "Fiction can cultivate empathy across distant cultures.",
+          "translation_zh": "小说能够培养跨越不同文化的同理心。",
+          "source_tag": "阅读"
+        }
+      ],
+      "related": [
+        {
+          "term": "sympathy",
+          "relation_type": "similar_form",
+          "note_zh": "辨析：同情（偏怜悯）"
+        },
+        {
+          "term": "apathy",
+          "relation_type": "antonym",
+          "note_zh": "冷漠"
+        },
+        {
+          "term": "compassion",
+          "relation_type": "synonym",
+          "note_zh": "怜悯、关怀"
+        }
+      ]
+    },
+    {
+      "id": "en_meticulous",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "meticulous",
+      "phonetic_uk": "/məˈtɪkjələs/",
+      "phonetic_us": "/məˈtɪkjələs/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "一丝不苟的；细致的",
+      "definition_en": "Showing great attention to detail; very careful and precise.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem4",
+        "tem8",
+        "gre"
+      ],
+      "examples": [
+        {
+          "sentence": "Her meticulous proofreading caught every subtle typo.",
+          "translation_zh": "她一丝不苟的校对找出了每一个细微的拼写错误。",
+          "source_tag": "编辑"
+        },
+        {
+          "sentence": "The team kept meticulous records of each experiment.",
+          "translation_zh": "团队对每次实验都做了极其细致的记录。",
+          "source_tag": "科研"
+        }
+      ],
+      "related": [
+        {
+          "term": "thorough",
+          "relation_type": "synonym",
+          "note_zh": "彻底的"
+        },
+        {
+          "term": "careless",
+          "relation_type": "antonym",
+          "note_zh": "粗心的"
+        },
+        {
+          "term": "scrupulous",
+          "relation_type": "synonym",
+          "note_zh": "审慎严谨的"
+        }
+      ]
+    },
+    {
+      "id": "en_nostalgia",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "nostalgia",
+      "phonetic_uk": "/nɒˈstældʒə/",
+      "phonetic_us": "/nɑːˈstældʒə/",
+      "part_of_speech": "n.",
+      "meaning_zh": "怀旧；乡愁",
+      "definition_en": "A sentimental longing or wistful affection for the past.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem4",
+        "tem8"
+      ],
+      "examples": [
+        {
+          "sentence": "The cassette tape design sparked instant nostalgia.",
+          "translation_zh": "磁带造型瞬间唤起了人们的怀旧情绪。",
+          "source_tag": "文化"
+        },
+        {
+          "sentence": "He spoke of his university town with gentle nostalgia.",
+          "translation_zh": "他带着温柔的怀念提起自己的大学城。",
+          "source_tag": "文学"
+        }
+      ],
+      "related": [
+        {
+          "term": "longing",
+          "relation_type": "synonym",
+          "note_zh": "渴望、思念"
+        },
+        {
+          "term": "wistful",
+          "relation_type": "related",
+          "note_zh": "惆怅思念的"
+        },
+        {
+          "term": "reminiscence",
+          "relation_type": "synonym",
+          "note_zh": "追忆"
+        }
+      ]
+    },
+    {
+      "id": "en_nuance",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "nuance",
+      "phonetic_uk": "/ˈnjuːɑːns/",
+      "phonetic_us": "/ˈnuːɑːns/",
+      "part_of_speech": "n.",
+      "meaning_zh": "细微差别",
+      "definition_en": "A subtle difference in meaning, expression, or sound.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem4",
+        "tem8",
+        "ielts"
+      ],
+      "examples": [
+        {
+          "sentence": "Listening to native speakers reveals the nuance of tone.",
+          "translation_zh": "听母语者讲话能体会到语气的细微差别。",
+          "source_tag": "学习"
+        },
+        {
+          "sentence": "A good translation preserves every nuance of the original.",
+          "translation_zh": "好的翻译能保留原文的每一处细微差别。",
+          "source_tag": "翻译"
+        }
+      ],
+      "related": [
+        {
+          "term": "subtlety",
+          "relation_type": "synonym",
+          "note_zh": "微妙之处"
+        },
+        {
+          "term": "distinction",
+          "relation_type": "synonym",
+          "note_zh": "区别"
+        },
+        {
+          "term": "shade",
+          "relation_type": "synonym",
+          "note_zh": "（语义的）细微差异"
+        }
+      ]
+    },
+    {
+      "id": "en_perseverance",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "perseverance",
+      "phonetic_uk": "/ˌpɜːsɪˈvɪərəns/",
+      "phonetic_us": "/ˌpɜːrsɪˈvɪrəns/",
+      "part_of_speech": "n.",
+      "meaning_zh": "毅力；坚持不懈",
+      "definition_en": "Persistence in doing something despite difficulty or delay.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem4",
+        "cet6"
+      ],
+      "examples": [
+        {
+          "sentence": "Language mastery rewards quiet daily perseverance.",
+          "translation_zh": "掌握一门语言是对日复一日默默坚持的奖赏。",
+          "source_tag": "学习"
+        },
+        {
+          "sentence": "Through perseverance, she solved the decade-old proof.",
+          "translation_zh": "凭借毅力，她解开了这个困扰十年的证明。",
+          "source_tag": "人物"
+        }
+      ],
+      "related": [
+        {
+          "term": "persistence",
+          "relation_type": "synonym",
+          "note_zh": "坚持"
+        },
+        {
+          "term": "tenacity",
+          "relation_type": "synonym",
+          "note_zh": "顽强"
+        },
+        {
+          "term": "surrender",
+          "relation_type": "antonym",
+          "note_zh": "放弃"
+        }
+      ]
+    },
+    {
+      "id": "en_serendipity",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "serendipity",
+      "phonetic_uk": "/ˌserənˈdɪpəti/",
+      "phonetic_us": "/ˌserənˈdɪpəti/",
+      "part_of_speech": "n.",
+      "meaning_zh": "机缘巧合；意外发现",
+      "definition_en": "The occurrence of finding valuable or agreeable things by chance.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem4",
+        "tem8"
+      ],
+      "examples": [
+        {
+          "sentence": "Random word mode adds a touch of serendipity to studying.",
+          "translation_zh": "随机背词模式给学习增添了一点意外惊喜。",
+          "source_tag": "产品"
+        },
+        {
+          "sentence": "Many scientific breakthroughs happen through serendipity.",
+          "translation_zh": "许多科学突破都源于意外的机缘巧合。",
+          "source_tag": "科普"
+        }
+      ],
+      "related": [
+        {
+          "term": "coincidence",
+          "relation_type": "synonym",
+          "note_zh": "巧合"
+        },
+        {
+          "term": "fortune",
+          "relation_type": "related",
+          "note_zh": "好运"
+        },
+        {
+          "term": "happenstance",
+          "relation_type": "synonym",
+          "note_zh": "偶然事件"
+        }
+      ]
+    },
+    {
+      "id": "en_vivid",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "vivid",
+      "phonetic_uk": "/ˈvɪvɪd/",
+      "phonetic_us": "/ˈvɪvɪd/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "生动的；鲜明的",
+      "definition_en": "Producing powerful feelings or strong, clear images in the mind.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem4",
+        "cet4"
+      ],
+      "examples": [
+        {
+          "sentence": "Concrete examples create vivid mental hooks for memory.",
+          "translation_zh": "具体的例句能为记忆建立生动的锚点。",
+          "source_tag": "学习"
+        },
+        {
+          "sentence": "The illustrator chose vivid colours for the book covers.",
+          "translation_zh": "插画师为书封选用了鲜明生动的色彩。",
+          "source_tag": "设计"
+        }
+      ],
+      "related": [
+        {
+          "term": "graphic",
+          "relation_type": "synonym",
+          "note_zh": "形象生动的"
+        },
+        {
+          "term": "dull",
+          "relation_type": "antonym",
+          "note_zh": "平淡乏味的"
+        },
+        {
+          "term": "lifelike",
+          "relation_type": "synonym",
+          "note_zh": "逼真的"
+        }
+      ]
+    },
+    {
+      "id": "en_catharsis",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "catharsis",
+      "phonetic_uk": "/kəˈθɑːsɪs/",
+      "phonetic_us": "/kəˈθɑːrsɪs/",
+      "part_of_speech": "n.",
+      "meaning_zh": "情感宣泄；净化",
+      "definition_en": "The process of releasing strong or repressed emotions.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem8",
+        "gre"
+      ],
+      "examples": [
+        {
+          "sentence": "Writing in a journal offered a quiet sense of catharsis.",
+          "translation_zh": "写日记带来了一种平静的情感宣泄。",
+          "source_tag": "文学"
+        },
+        {
+          "sentence": "Classical tragedy aims to evoke catharsis in the audience.",
+          "translation_zh": "古典悲剧旨在唤起观众的情感净化。",
+          "source_tag": "艺术"
+        }
+      ],
+      "related": [
+        {
+          "term": "purging",
+          "relation_type": "synonym",
+          "note_zh": "净化、清除"
+        },
+        {
+          "term": "release",
+          "relation_type": "synonym",
+          "note_zh": "释放"
+        },
+        {
+          "term": "repression",
+          "relation_type": "antonym",
+          "note_zh": "压抑"
+        }
+      ]
+    },
+    {
+      "id": "en_ephemeral",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "ephemeral",
+      "phonetic_uk": "/ɪˈfemərəl/",
+      "phonetic_us": "/ɪˈfemərəl/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "短暂的；转瞬即逝的",
+      "definition_en": "Lasting for a very short time.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem8",
+        "gre"
+      ],
+      "examples": [
+        {
+          "sentence": "Social media trends are often dazzling yet ephemeral.",
+          "translation_zh": "社交媒体热潮往往耀眼却转瞬即逝。",
+          "source_tag": "评论"
+        },
+        {
+          "sentence": "Morning dew is an ephemeral gift of autumn.",
+          "translation_zh": "晨露是秋天短暂的馈赠。",
+          "source_tag": "文学"
+        }
+      ],
+      "related": [
+        {
+          "term": "fleeting",
+          "relation_type": "synonym",
+          "note_zh": "飞逝的"
+        },
+        {
+          "term": "permanent",
+          "relation_type": "antonym",
+          "note_zh": "永恒的"
+        },
+        {
+          "term": "transient",
+          "relation_type": "synonym",
+          "note_zh": "暂时的"
+        }
+      ]
+    },
+    {
+      "id": "en_iconoclast",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "iconoclast",
+      "phonetic_uk": "/aɪˈkɒnəklæst/",
+      "phonetic_us": "/aɪˈkɑːnəklæst/",
+      "part_of_speech": "n.",
+      "meaning_zh": "打破常规者；反传统者",
+      "definition_en": "A person who attacks cherished beliefs or institutions.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem8",
+        "gre"
+      ],
+      "examples": [
+        {
+          "sentence": "He earned a reputation as a thoughtful iconoclast in design.",
+          "translation_zh": "他在设计界以深思熟虑的反传统者著称。",
+          "source_tag": "人物"
+        },
+        {
+          "sentence": "Progress often begins with an iconoclast questioning habit.",
+          "translation_zh": "进步往往始于有人敢于质疑习惯。",
+          "source_tag": "社评"
+        }
+      ],
+      "related": [
+        {
+          "term": "nonconformist",
+          "relation_type": "synonym",
+          "note_zh": "不墨守成规者"
+        },
+        {
+          "term": "traditionalist",
+          "relation_type": "antonym",
+          "note_zh": "传统主义者"
+        },
+        {
+          "term": "rebel",
+          "relation_type": "synonym",
+          "note_zh": "反叛者"
+        }
+      ]
+    },
+    {
+      "id": "en_juxtapose",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "juxtapose",
+      "phonetic_uk": "/ˌdʒʌkstəˈpəʊz/",
+      "phonetic_us": "/ˌdʒʌkstəˈpoʊz/",
+      "part_of_speech": "v.",
+      "meaning_zh": "并置；对比",
+      "definition_en": "Place or deal with close together for contrasting effect.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem8",
+        "gre"
+      ],
+      "examples": [
+        {
+          "sentence": "The app juxtaposes UK and US accents for instant contrast.",
+          "translation_zh": "这款应用将英音与美音并列对比以便快速辨析。",
+          "source_tag": "产品"
+        },
+        {
+          "sentence": "The film juxtaposes calm landscapes with urgent dialogue.",
+          "translation_zh": "影片将宁静的风景与紧迫的对白并置在一起。",
+          "source_tag": "影评"
+        }
+      ],
+      "related": [
+        {
+          "term": "contrast",
+          "relation_type": "synonym",
+          "note_zh": "对比"
+        },
+        {
+          "term": "separate",
+          "relation_type": "antonym",
+          "note_zh": "分开"
+        },
+        {
+          "term": "align",
+          "relation_type": "related",
+          "note_zh": "对齐、并列"
+        }
+      ]
+    },
+    {
+      "id": "en_laconic",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "laconic",
+      "phonetic_uk": "/ləˈkɒnɪk/",
+      "phonetic_us": "/ləˈkɑːnɪk/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "简洁的；言简意赅的",
+      "definition_en": "Using very few words.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem8",
+        "gre"
+      ],
+      "examples": [
+        {
+          "sentence": "His laconic reply summed up the entire review in one line.",
+          "translation_zh": "他言简意赅的回复用一句话概括了整个评审。",
+          "source_tag": "职场"
+        },
+        {
+          "sentence": "Scottish humour is sometimes wonderfully laconic.",
+          "translation_zh": "苏格兰幽默有时简洁得恰到好处。",
+          "source_tag": "文化"
+        }
+      ],
+      "related": [
+        {
+          "term": "terse",
+          "relation_type": "synonym",
+          "note_zh": "简短的"
+        },
+        {
+          "term": "verbose",
+          "relation_type": "antonym",
+          "note_zh": "冗长啰嗦的"
+        },
+        {
+          "term": "succinct",
+          "relation_type": "synonym",
+          "note_zh": "简明扼要的"
+        }
+      ]
+    },
+    {
+      "id": "en_ubiquitous",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "ubiquitous",
+      "phonetic_uk": "/juːˈbɪkwɪtəs/",
+      "phonetic_us": "/juːˈbɪkwɪtəs/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "无处不在的",
+      "definition_en": "Present, appearing, or found everywhere.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem8",
+        "gre",
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "Short-form video has become ubiquitous on mobile devices.",
+          "translation_zh": "短视频在移动设备上已变得无处不在。",
+          "source_tag": "科技"
+        },
+        {
+          "sentence": "QR codes are virtually ubiquitous across urban cafés.",
+          "translation_zh": "二维码在城市咖啡馆里几乎随处可见。",
+          "source_tag": "社会"
+        }
+      ],
+      "related": [
+        {
+          "term": "omnipresent",
+          "relation_type": "synonym",
+          "note_zh": "无所不在的"
+        },
+        {
+          "term": "rare",
+          "relation_type": "antonym",
+          "note_zh": "稀有的"
+        },
+        {
+          "term": "pervasive",
+          "relation_type": "synonym",
+          "note_zh": "普遍弥漫的"
+        }
+      ]
+    },
+    {
+      "id": "en_verisimilitude",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "verisimilitude",
+      "phonetic_uk": "/ˌverɪsɪˈmɪlɪtjuːd/",
+      "phonetic_us": "/ˌverɪsɪˈmɪlɪtuːd/",
+      "part_of_speech": "n.",
+      "meaning_zh": "逼真；真实感",
+      "definition_en": "The appearance of being true or real.",
+      "frequency_rank": 1000,
+      "books": [
+        "tem8",
+        "gre"
+      ],
+      "examples": [
+        {
+          "sentence": "Natural accents add verisimilitude to listening exercises.",
+          "translation_zh": "自然的口音为听力练习增添了真实感。",
+          "source_tag": "学习"
+        },
+        {
+          "sentence": "The period drama was praised for its historical verisimilitude.",
+          "translation_zh": "这部年代剧因其历史还原度而广受赞誉。",
+          "source_tag": "影评"
+        }
+      ],
+      "related": [
+        {
+          "term": "realism",
+          "relation_type": "synonym",
+          "note_zh": "现实感"
+        },
+        {
+          "term": "authenticity",
+          "relation_type": "synonym",
+          "note_zh": "真实性"
+        },
+        {
+          "term": "artificiality",
+          "relation_type": "antonym",
+          "note_zh": "做作、不真实"
+        }
+      ]
+    },
+    {
+      "id": "en_compel",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "compel",
+      "phonetic_uk": "/kəmˈpel/",
+      "phonetic_us": "/kəmˈpel/",
+      "part_of_speech": "v.",
+      "meaning_zh": "强迫；迫使",
+      "definition_en": "Force or oblige someone to do something.",
+      "frequency_rank": 1000,
+      "books": [
+        "kaoyan",
+        "cet6"
+      ],
+      "examples": [
+        {
+          "sentence": "Budget cuts compelled the lab to share open datasets.",
+          "translation_zh": "预算削减迫使实验室共享开放数据集。",
+          "source_tag": "真题"
+        },
+        {
+          "sentence": "The evidence was compelling enough to change their mind.",
+          "translation_zh": "证据极具说服力，足以改变他们的想法。",
+          "source_tag": "阅读"
+        }
+      ],
+      "related": [
+        {
+          "term": "oblige",
+          "relation_type": "synonym",
+          "note_zh": "迫使、责成"
+        },
+        {
+          "term": "persuade",
+          "relation_type": "antonym",
+          "note_zh": "劝说（自愿）"
+        },
+        {
+          "term": "impel",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：驱使、推动"
+        }
+      ]
+    },
+    {
+      "id": "en_consensus",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "consensus",
+      "phonetic_uk": "/kənˈsensəs/",
+      "phonetic_us": "/kənˈsensəs/",
+      "part_of_speech": "n.",
+      "meaning_zh": "共识；一致意见",
+      "definition_en": "A general agreement among a group of people.",
+      "frequency_rank": 1000,
+      "books": [
+        "kaoyan",
+        "business",
+        "ielts"
+      ],
+      "examples": [
+        {
+          "sentence": "There is a growing consensus that sleep aids memory.",
+          "translation_zh": "越来越多的人达成共识：睡眠有助于记忆。",
+          "source_tag": "科研"
+        },
+        {
+          "sentence": "The committee struggled to reach a consensus before noon.",
+          "translation_zh": "委员会在中午前难以达成一致意见。",
+          "source_tag": "新闻"
+        }
+      ],
+      "related": [
+        {
+          "term": "agreement",
+          "relation_type": "synonym",
+          "note_zh": "一致"
+        },
+        {
+          "term": "dissent",
+          "relation_type": "antonym",
+          "note_zh": "异议、分歧"
+        },
+        {
+          "term": "harmony",
+          "relation_type": "synonym",
+          "note_zh": "和谐一致"
+        }
+      ]
+    },
+    {
+      "id": "en_contradict",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "contradict",
+      "phonetic_uk": "/ˌkɒntrəˈdɪkt/",
+      "phonetic_us": "/ˌkɑːntrəˈdɪkt/",
+      "part_of_speech": "v.",
+      "meaning_zh": "反驳；与……矛盾",
+      "definition_en": "Deny the truth of a statement; be in conflict with.",
+      "frequency_rank": 1000,
+      "books": [
+        "kaoyan",
+        "cet6"
+      ],
+      "examples": [
+        {
+          "sentence": "The new findings contradict the earlier assumption.",
+          "translation_zh": "新发现与早先的假设相矛盾。",
+          "source_tag": "学术"
+        },
+        {
+          "sentence": "Do not contradict your own thesis in the conclusion.",
+          "translation_zh": "不要在结论里否定自己的中心论点。",
+          "source_tag": "写作"
+        }
+      ],
+      "related": [
+        {
+          "term": "refute",
+          "relation_type": "synonym",
+          "note_zh": "驳倒"
+        },
+        {
+          "term": "confirm",
+          "relation_type": "antonym",
+          "note_zh": "证实"
+        },
+        {
+          "term": "conflict",
+          "relation_type": "synonym",
+          "note_zh": "冲突"
+        }
+      ]
+    },
+    {
+      "id": "en_dilemma",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "dilemma",
+      "phonetic_uk": "/daɪˈlemə/",
+      "phonetic_us": "/dəˈlemə/",
+      "part_of_speech": "n.",
+      "meaning_zh": "两难境地；困境",
+      "definition_en": "A situation in which a difficult choice must be made.",
+      "frequency_rank": 1000,
+      "books": [
+        "kaoyan",
+        "cet6"
+      ],
+      "examples": [
+        {
+          "sentence": "Developers face a dilemma between speed and simplicity.",
+          "translation_zh": "开发者面临速度与简洁之间的两难选择。",
+          "source_tag": "工程"
+        },
+        {
+          "sentence": "The policy solved one problem while creating a new dilemma.",
+          "translation_zh": "该政策解决了一个问题，却制造了新的困境。",
+          "source_tag": "真题"
+        }
+      ],
+      "related": [
+        {
+          "term": "predicament",
+          "relation_type": "synonym",
+          "note_zh": "窘境"
+        },
+        {
+          "term": "quandary",
+          "relation_type": "synonym",
+          "note_zh": "困惑、两难"
+        },
+        {
+          "term": "solution",
+          "relation_type": "antonym",
+          "note_zh": "解决方案"
+        }
+      ]
+    },
+    {
+      "id": "en_empirical",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "empirical",
+      "phonetic_uk": "/ɪmˈpɪrɪkəl/",
+      "phonetic_us": "/ɪmˈpɪrɪkəl/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "经验的；实证的",
+      "definition_en": "Based on observation or experience rather than theory alone.",
+      "frequency_rank": 1000,
+      "books": [
+        "kaoyan",
+        "toefl",
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "FSRS was trained on millions of empirical review logs.",
+          "translation_zh": "FSRS 基于数百万条真实复习记录训练而成。",
+          "source_tag": "算法"
+        },
+        {
+          "sentence": "The claim lacks empirical support from controlled trials.",
+          "translation_zh": "这一说法缺乏对照试验的实证支持。",
+          "source_tag": "学术"
+        }
+      ],
+      "related": [
+        {
+          "term": "experimental",
+          "relation_type": "synonym",
+          "note_zh": "实验性的"
+        },
+        {
+          "term": "theoretical",
+          "relation_type": "antonym",
+          "note_zh": "理论上的"
+        },
+        {
+          "term": "observed",
+          "relation_type": "synonym",
+          "note_zh": "观察所得的"
+        }
+      ]
+    },
+    {
+      "id": "en_scrutinize",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "scrutinize",
+      "phonetic_uk": "/ˈskruːtənaɪz/",
+      "phonetic_us": "/ˈskruːtənaɪz/",
+      "part_of_speech": "v.",
+      "meaning_zh": "仔细检查；审视",
+      "definition_en": "Examine or inspect closely and thoroughly.",
+      "frequency_rank": 1000,
+      "books": [
+        "kaoyan",
+        "tem8",
+        "ielts"
+      ],
+      "examples": [
+        {
+          "sentence": "Reviewers scrutinize every pull request for edge cases.",
+          "translation_zh": "代码评审者会仔细检查每个 PR 的边界情况。",
+          "source_tag": "技术"
+        },
+        {
+          "sentence": "Auditors will scrutinize the quarterly report carefully.",
+          "translation_zh": "审计师将仔细审查这份季度报告。",
+          "source_tag": "金融"
+        }
+      ],
+      "related": [
+        {
+          "term": "inspect",
+          "relation_type": "synonym",
+          "note_zh": "检查"
+        },
+        {
+          "term": "examine",
+          "relation_type": "synonym",
+          "note_zh": "审查"
+        },
+        {
+          "term": "gloss over",
+          "relation_type": "antonym",
+          "note_zh": "敷衍带过"
+        }
+      ]
+    },
+    {
+      "id": "en_skeptical",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "skeptical",
+      "phonetic_uk": "/ˈskeptɪkəl/",
+      "phonetic_us": "/ˈskeptɪkəl/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "怀疑的；持保留态度的",
+      "definition_en": "Not easily convinced; having doubts or reservations.",
+      "frequency_rank": 1000,
+      "books": [
+        "kaoyan",
+        "ielts",
+        "toefl"
+      ],
+      "examples": [
+        {
+          "sentence": "Readers are rightly skeptical of overnight fluency promises.",
+          "translation_zh": "读者对“一夜流利”的承诺理所当然地持怀疑态度。",
+          "source_tag": "评论"
+        },
+        {
+          "sentence": "She remained skeptical until seeing the benchmark results.",
+          "translation_zh": "看到基准测试结果前，她一直保持怀疑。",
+          "source_tag": "科技"
+        }
+      ],
+      "related": [
+        {
+          "term": "dubious",
+          "relation_type": "synonym",
+          "note_zh": "怀疑的"
+        },
+        {
+          "term": "credulous",
+          "relation_type": "antonym",
+          "note_zh": "轻信的"
+        },
+        {
+          "term": "cynical",
+          "relation_type": "synonym",
+          "note_zh": "愤世嫉俗的"
+        }
+      ]
+    },
+    {
+      "id": "en_tangible",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "tangible",
+      "phonetic_uk": "/ˈtændʒəbl/",
+      "phonetic_us": "/ˈtændʒəbl/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "有形的；切实可感的",
+      "definition_en": "Perceptible by touch; clear and definite; real.",
+      "frequency_rank": 1000,
+      "books": [
+        "kaoyan",
+        "business"
+      ],
+      "examples": [
+        {
+          "sentence": "The update brought tangible gains in startup speed.",
+          "translation_zh": "此次更新在启动速度上带来了切实的提升。",
+          "source_tag": "产品"
+        },
+        {
+          "sentence": "Good habits turn daily effort into tangible progress.",
+          "translation_zh": "好习惯把每天的努力转化为实实在在的进步。",
+          "source_tag": "成长"
+        }
+      ],
+      "related": [
+        {
+          "term": "concrete",
+          "relation_type": "synonym",
+          "note_zh": "具体的"
+        },
+        {
+          "term": "intangible",
+          "relation_type": "antonym",
+          "note_zh": "无形的"
+        },
+        {
+          "term": "abstract",
+          "relation_type": "antonym",
+          "note_zh": "抽象的"
+        }
+      ]
+    },
+    {
+      "id": "en_algorithm",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "algorithm",
+      "phonetic_uk": "/ˈælɡərɪðəm/",
+      "phonetic_us": "/ˈælɡərɪðəm/",
+      "part_of_speech": "n.",
+      "meaning_zh": "算法",
+      "definition_en": "A finite set of rules or steps to be followed in calculations.",
+      "frequency_rank": 1000,
+      "books": [
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "The spaced-repetition algorithm schedules due reviews automatically.",
+          "translation_zh": "间隔重复算法会自动安排到期复习。",
+          "source_tag": "产品"
+        },
+        {
+          "sentence": "Optimizing the sorting algorithm halved memory usage.",
+          "translation_zh": "优化排序算法使内存占用减半。",
+          "source_tag": "工程"
+        }
+      ],
+      "related": [
+        {
+          "term": "heuristic",
+          "relation_type": "related",
+          "note_zh": "启发式规则"
+        },
+        {
+          "term": "procedure",
+          "relation_type": "synonym",
+          "note_zh": "步骤、流程"
+        },
+        {
+          "term": "logarithm",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：对数"
+        }
+      ]
+    },
+    {
+      "id": "en_asynchronous",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "asynchronous",
+      "phonetic_uk": "/eɪˈsɪŋkrənəs/",
+      "phonetic_us": "/eɪˈsɪŋkrənəs/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "异步的",
+      "definition_en": "Not occurring at the same time; non-blocking execution.",
+      "frequency_rank": 1000,
+      "books": [
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "Asynchronous disk writes keep the card animation silky smooth.",
+          "translation_zh": "异步磁盘写入让卡片翻面动画始终丝滑。",
+          "source_tag": "工程"
+        },
+        {
+          "sentence": "Remote teams thrive on thoughtful asynchronous communication.",
+          "translation_zh": "远程团队依靠高效的异步沟通而蓬勃发展。",
+          "source_tag": "职场"
+        }
+      ],
+      "related": [
+        {
+          "term": "synchronous",
+          "relation_type": "antonym",
+          "note_zh": "同步的"
+        },
+        {
+          "term": "concurrent",
+          "relation_type": "related",
+          "note_zh": "并发的"
+        },
+        {
+          "term": "non-blocking",
+          "relation_type": "synonym",
+          "note_zh": "非阻塞的"
+        }
+      ]
+    },
+    {
+      "id": "en_benchmark",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "benchmark",
+      "phonetic_uk": "/ˈbentʃmɑːk/",
+      "phonetic_us": "/ˈbentʃmɑːrk/",
+      "part_of_speech": "n./v.",
+      "meaning_zh": "基准；基准测试",
+      "definition_en": "A standard or point of reference against which things are compared.",
+      "frequency_rank": 1000,
+      "books": [
+        "tech",
+        "business"
+      ],
+      "examples": [
+        {
+          "sentence": "We ran a cold-start benchmark on an older Android phone.",
+          "translation_zh": "我们在旧款安卓机上跑了一次冷启动基准测试。",
+          "source_tag": "性能"
+        },
+        {
+          "sentence": "Quarterly revenue beat the industry benchmark.",
+          "translation_zh": "季度营收超过了行业基准。",
+          "source_tag": "商业"
+        }
+      ],
+      "related": [
+        {
+          "term": "baseline",
+          "relation_type": "synonym",
+          "note_zh": "基线"
+        },
+        {
+          "term": "metric",
+          "relation_type": "related",
+          "note_zh": "指标"
+        },
+        {
+          "term": "standard",
+          "relation_type": "synonym",
+          "note_zh": "标准"
+        }
+      ]
+    },
+    {
+      "id": "en_deploy",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "deploy",
+      "phonetic_uk": "/dɪˈplɔɪ/",
+      "phonetic_us": "/dɪˈplɔɪ/",
+      "part_of_speech": "v.",
+      "meaning_zh": "部署；发布",
+      "definition_en": "Bring software or resources into effective action.",
+      "frequency_rank": 1000,
+      "books": [
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "GitHub Actions deploys a signed APK whenever we push a tag.",
+          "translation_zh": "每当推送 tag 时，GitHub Actions 会自动打包签名 APK。",
+          "source_tag": "CI/CD"
+        },
+        {
+          "sentence": "They deployed the hotfix without interrupting active users.",
+          "translation_zh": "他们部署了热修复，未中断在线用户。",
+          "source_tag": "运维"
+        }
+      ],
+      "related": [
+        {
+          "term": "release",
+          "relation_type": "synonym",
+          "note_zh": "发布"
+        },
+        {
+          "term": "rollback",
+          "relation_type": "antonym",
+          "note_zh": "回滚"
+        },
+        {
+          "term": "employ",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：雇佣、使用"
+        }
+      ]
+    },
+    {
+      "id": "en_idempotent",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "idempotent",
+      "phonetic_uk": "/ˌaɪdəmˈpəʊtənt/",
+      "phonetic_us": "/ˌaɪdəmˈpoʊtənt/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "幂等的",
+      "definition_en": "Producing the same result no matter how many times it is applied.",
+      "frequency_rank": 1000,
+      "books": [
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "Seed migrations must be idempotent so re-runs never duplicate rows.",
+          "translation_zh": "种子数据迁移必须是幂等的，避免重复运行产生脏数据。",
+          "source_tag": "数据库"
+        },
+        {
+          "sentence": "Payment APIs should always be designed as idempotent.",
+          "translation_zh": "支付接口应当始终设计为幂等的。",
+          "source_tag": "架构"
+        }
+      ],
+      "related": [
+        {
+          "term": "repeatable",
+          "relation_type": "related",
+          "note_zh": "可重复执行的"
+        },
+        {
+          "term": "deterministic",
+          "relation_type": "related",
+          "note_zh": "确定性的"
+        },
+        {
+          "term": "atomic",
+          "relation_type": "related",
+          "note_zh": "原子性的"
+        }
+      ]
+    },
+    {
+      "id": "en_latency",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "latency",
+      "phonetic_uk": "/ˈleɪtənsi/",
+      "phonetic_us": "/ˈleɪtənsi/",
+      "part_of_speech": "n.",
+      "meaning_zh": "延迟；响应时延",
+      "definition_en": "The delay before a transfer of data begins following an instruction.",
+      "frequency_rank": 1000,
+      "books": [
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "Storing words in local SQLite guarantees near-zero latency.",
+          "translation_zh": "把词库放在本地 SQLite 中能保证接近零延迟。",
+          "source_tag": "架构"
+        },
+        {
+          "sentence": "Edge caching cut global API latency by sixty percent.",
+          "translation_zh": "边缘缓存将全球接口延迟降低了 60%。",
+          "source_tag": "网络"
+        }
+      ],
+      "related": [
+        {
+          "term": "delay",
+          "relation_type": "synonym",
+          "note_zh": "延迟"
+        },
+        {
+          "term": "throughput",
+          "relation_type": "related",
+          "note_zh": "吞吐量（常成对讨论）"
+        },
+        {
+          "term": "responsiveness",
+          "relation_type": "antonym",
+          "note_zh": "响应敏捷度"
+        }
+      ]
+    },
+    {
+      "id": "en_migrate",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "migrate",
+      "phonetic_uk": "/maɪˈɡreɪt/",
+      "phonetic_us": "/ˈmaɪɡreɪt/",
+      "part_of_speech": "v.",
+      "meaning_zh": "迁移；移植",
+      "definition_en": "Move data, systems, or people from one place or format to another.",
+      "frequency_rank": 1000,
+      "books": [
+        "tech",
+        "toefl"
+      ],
+      "examples": [
+        {
+          "sentence": "Schema versioning lets us migrate user progress safely.",
+          "translation_zh": "表结构版本控制让我们能安全迁移用户学习进度。",
+          "source_tag": "数据库"
+        },
+        {
+          "sentence": "Many birds migrate thousands of miles every autumn.",
+          "translation_zh": "许多鸟类每年秋天都会迁徙数千英里。",
+          "source_tag": "生物"
+        }
+      ],
+      "related": [
+        {
+          "term": "transition",
+          "relation_type": "synonym",
+          "note_zh": "过渡"
+        },
+        {
+          "term": "port",
+          "relation_type": "synonym",
+          "note_zh": "移植（软件）"
+        },
+        {
+          "term": "emigrate",
+          "relation_type": "similar_form",
+          "note_zh": "形近词：移居国外"
+        }
+      ]
+    },
+    {
+      "id": "en_refactor",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "refactor",
+      "phonetic_uk": "/ˌriːˈfæktə/",
+      "phonetic_us": "/ˌriːˈfæktər/",
+      "part_of_speech": "v./n.",
+      "meaning_zh": "重构",
+      "definition_en": "Restructure existing code without changing its external behavior.",
+      "frequency_rank": 1000,
+      "books": [
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "Let's refactor the dropdown into a single reusable component.",
+          "translation_zh": "我们把下拉框重构成一个统一的可复用组件吧。",
+          "source_tag": "工程"
+        },
+        {
+          "sentence": "Small, test-backed refactors keep technical debt manageable.",
+          "translation_zh": "有测试兜底的小步重构能让技术债保持可控。",
+          "source_tag": "方法论"
+        }
+      ],
+      "related": [
+        {
+          "term": "restructure",
+          "relation_type": "synonym",
+          "note_zh": "重组结构"
+        },
+        {
+          "term": "rewrite",
+          "relation_type": "related",
+          "note_zh": "重写（改动更大）"
+        },
+        {
+          "term": "streamline",
+          "relation_type": "synonym",
+          "note_zh": "精简优化"
+        }
+      ]
+    },
+    {
+      "id": "en_resilient",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "resilient",
+      "phonetic_uk": "/rɪˈzɪliənt/",
+      "phonetic_us": "/rɪˈzɪliənt/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "有韧性的；能快速恢复的",
+      "definition_en": "Able to withstand or recover quickly from difficult conditions.",
+      "frequency_rank": 1000,
+      "books": [
+        "tech",
+        "business",
+        "ielts"
+      ],
+      "examples": [
+        {
+          "sentence": "Local-first apps stay resilient even on flaky subway networks.",
+          "translation_zh": "本地优先应用在地铁弱网环境下依然稳定可靠。",
+          "source_tag": "架构"
+        },
+        {
+          "sentence": "Resilient learners treat forgotten words as useful data.",
+          "translation_zh": "有韧性的学习者会把忘记的单词当成有用的反馈数据。",
+          "source_tag": "心态"
+        }
+      ],
+      "related": [
+        {
+          "term": "robust",
+          "relation_type": "synonym",
+          "note_zh": "健壮的"
+        },
+        {
+          "term": "fragile",
+          "relation_type": "antonym",
+          "note_zh": "脆弱的"
+        },
+        {
+          "term": "durable",
+          "relation_type": "synonym",
+          "note_zh": "耐用的"
+        }
+      ]
+    },
+    {
+      "id": "en_scalable",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "scalable",
+      "phonetic_uk": "/ˈskeɪləbl/",
+      "phonetic_us": "/ˈskeɪləbl/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "可扩展的",
+      "definition_en": "Able to be changed in size or scale to handle growth.",
+      "frequency_rank": 1000,
+      "books": [
+        "tech",
+        "business"
+      ],
+      "examples": [
+        {
+          "sentence": "Separating lang_code makes the schema scalable to Japanese.",
+          "translation_zh": "拆分 lang_code 字段让表结构可扩展到日语。",
+          "source_tag": "架构"
+        },
+        {
+          "sentence": "Build simple, scalable habits rather than extreme sprints.",
+          "translation_zh": "建立简单且可持续的习惯，而不是极端冲刺。",
+          "source_tag": "方法"
+        }
+      ],
+      "related": [
+        {
+          "term": "extensible",
+          "relation_type": "synonym",
+          "note_zh": "可延伸扩展的"
+        },
+        {
+          "term": "rigid",
+          "relation_type": "antonym",
+          "note_zh": "僵硬难扩展的"
+        },
+        {
+          "term": "modular",
+          "relation_type": "related",
+          "note_zh": "模块化的"
+        }
+      ]
+    },
+    {
+      "id": "en_acquisition",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "acquisition",
+      "phonetic_uk": "/ˌækwɪˈzɪʃən/",
+      "phonetic_us": "/ˌækwɪˈzɪʃən/",
+      "part_of_speech": "n.",
+      "meaning_zh": "获得；习得；收购",
+      "definition_en": "The learning or developing of a skill; the buying of a company.",
+      "frequency_rank": 1000,
+      "books": [
+        "business",
+        "finance"
+      ],
+      "examples": [
+        {
+          "sentence": "Spaced input accelerates natural language acquisition.",
+          "translation_zh": "间隔输入能加速自然的语言习得。",
+          "source_tag": "教育"
+        },
+        {
+          "sentence": "The acquisition expanded their presence across Europe.",
+          "translation_zh": "这次收购扩大了他们在欧洲的市场版图。",
+          "source_tag": "商业"
+        }
+      ],
+      "related": [
+        {
+          "term": "attainment",
+          "relation_type": "synonym",
+          "note_zh": "取得、获得"
+        },
+        {
+          "term": "merger",
+          "relation_type": "related",
+          "note_zh": "合并（常与 M&A 并提）"
+        },
+        {
+          "term": "retention",
+          "relation_type": "related",
+          "note_zh": "留存"
+        }
+      ]
+    },
+    {
+      "id": "en_bottleneck",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "bottleneck",
+      "phonetic_uk": "/ˈbɒtlnek/",
+      "phonetic_us": "/ˈbɑːtlnek/",
+      "part_of_speech": "n.",
+      "meaning_zh": "瓶颈；阻碍环节",
+      "definition_en": "A point of congestion or blockage in a process.",
+      "frequency_rank": 1000,
+      "books": [
+        "business",
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "Audio quality—not UI code—is the real bottleneck.",
+          "translation_zh": "音频质量而非界面代码，才是真正的瓶颈。",
+          "source_tag": "产品"
+        },
+        {
+          "sentence": "Automating releases removed our biggest shipping bottleneck.",
+          "translation_zh": "自动化发版消除了我们最大的发布瓶颈。",
+          "source_tag": "工程"
+        }
+      ],
+      "related": [
+        {
+          "term": "constraint",
+          "relation_type": "synonym",
+          "note_zh": "约束、限制"
+        },
+        {
+          "term": "chokepoint",
+          "relation_type": "synonym",
+          "note_zh": "卡点"
+        },
+        {
+          "term": "catalyst",
+          "relation_type": "antonym",
+          "note_zh": "催化剂"
+        }
+      ]
+    },
+    {
+      "id": "en_delegate",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "delegate",
+      "phonetic_uk": "/ˈdelɪɡeɪt/",
+      "phonetic_us": "/ˈdelɪɡeɪt/",
+      "part_of_speech": "v./n.",
+      "meaning_zh": "委派；代表",
+      "definition_en": "Entrust a task or responsibility to another person.",
+      "frequency_rank": 1000,
+      "books": [
+        "business",
+        "tem4"
+      ],
+      "examples": [
+        {
+          "sentence": "Good managers know which tasks to delegate cleanly.",
+          "translation_zh": "优秀的管理者知道哪些任务可以放心委派。",
+          "source_tag": "管理"
+        },
+        {
+          "sentence": "Each delegate received a bilingual conference handbook.",
+          "translation_zh": "每位代表都收到了一本双语会议手册。",
+          "source_tag": "会议"
+        }
+      ],
+      "related": [
+        {
+          "term": "assign",
+          "relation_type": "synonym",
+          "note_zh": "指派"
+        },
+        {
+          "term": "retain",
+          "relation_type": "antonym",
+          "note_zh": "保留"
+        },
+        {
+          "term": "empower",
+          "relation_type": "related",
+          "note_zh": "赋能"
+        }
+      ]
+    },
+    {
+      "id": "en_leverage",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "leverage",
+      "phonetic_uk": "/ˈliːvərɪdʒ/",
+      "phonetic_us": "/ˈlevərɪdʒ/",
+      "part_of_speech": "v./n.",
+      "meaning_zh": "充分利用；杠杆",
+      "definition_en": "Use something to maximum advantage; borrowed capital in finance.",
+      "frequency_rank": 1000,
+      "books": [
+        "business",
+        "finance"
+      ],
+      "examples": [
+        {
+          "sentence": "We leverage open-source wordlists to keep LangCat free.",
+          "translation_zh": "我们充分利用开源词库让 LangCat 保持完全免费。",
+          "source_tag": "开源"
+        },
+        {
+          "sentence": "Excessive financial leverage amplifies market downturns.",
+          "translation_zh": "过高的财务杠杆会放大市场下跌风险。",
+          "source_tag": "金融"
+        }
+      ],
+      "related": [
+        {
+          "term": "utilize",
+          "relation_type": "synonym",
+          "note_zh": "利用"
+        },
+        {
+          "term": "harness",
+          "relation_type": "synonym",
+          "note_zh": "驾驭、善用"
+        },
+        {
+          "term": "exploit",
+          "relation_type": "synonym",
+          "note_zh": "开发利用"
+        }
+      ]
+    },
+    {
+      "id": "en_milestone",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "milestone",
+      "phonetic_uk": "/ˈmaɪlstəʊn/",
+      "phonetic_us": "/ˈmaɪlstoʊn/",
+      "part_of_speech": "n.",
+      "meaning_zh": "里程碑",
+      "definition_en": "An action or event marking a significant stage in development.",
+      "frequency_rank": 1000,
+      "books": [
+        "business",
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "Shipping v0.0.1 is our first public milestone.",
+          "translation_zh": "发布 v0.0.1 是我们的第一个公开里程碑。",
+          "source_tag": "产品"
+        },
+        {
+          "sentence": "Reaching a thirty-day streak feels like a real milestone.",
+          "translation_zh": "达成 30 天连续打卡很有里程碑意义。",
+          "source_tag": "学习"
+        }
+      ],
+      "related": [
+        {
+          "term": "landmark",
+          "relation_type": "synonym",
+          "note_zh": "标志性事件"
+        },
+        {
+          "term": "benchmark",
+          "relation_type": "related",
+          "note_zh": "基准点"
+        },
+        {
+          "term": "checkpoint",
+          "relation_type": "synonym",
+          "note_zh": "检查点"
+        }
+      ]
+    },
+    {
+      "id": "en_onboarding",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "onboarding",
+      "phonetic_uk": "/ˈɒnbɔːdɪŋ/",
+      "phonetic_us": "/ˈɑːnbɔːrdɪŋ/",
+      "part_of_speech": "n.",
+      "meaning_zh": "新手引导；入职适应",
+      "definition_en": "The process of integrating a new user or employee.",
+      "frequency_rank": 1000,
+      "books": [
+        "business",
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "A calm onboarding flow gets users learning within seconds.",
+          "translation_zh": "克制清爽的引导流程能让用户在几秒内开始学习。",
+          "source_tag": "设计"
+        },
+        {
+          "sentence": "She redesigned the team's engineering onboarding guide.",
+          "translation_zh": "她重新设计了团队的工程入职指南。",
+          "source_tag": "管理"
+        }
+      ],
+      "related": [
+        {
+          "term": "orientation",
+          "relation_type": "synonym",
+          "note_zh": "入门介绍"
+        },
+        {
+          "term": "retention",
+          "relation_type": "related",
+          "note_zh": "留存率"
+        },
+        {
+          "term": "churn",
+          "relation_type": "antonym",
+          "note_zh": "流失"
+        }
+      ]
+    },
+    {
+      "id": "en_retention",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "retention",
+      "phonetic_uk": "/rɪˈtenʃən/",
+      "phonetic_us": "/rɪˈtenʃən/",
+      "part_of_speech": "n.",
+      "meaning_zh": "记忆保持；用户留存",
+      "definition_en": "The continued possession, use, or memory of something.",
+      "frequency_rank": 1000,
+      "books": [
+        "business",
+        "tech",
+        "kaoyan"
+      ],
+      "examples": [
+        {
+          "sentence": "FSRS targets a ninety percent memory retention rate.",
+          "translation_zh": "FSRS 默认目标是将记忆保持率维持在 90%。",
+          "source_tag": "算法"
+        },
+        {
+          "sentence": "Clean UI and zero ads drive organic user retention.",
+          "translation_zh": "干净的界面与零广告带来了自然的用户留存。",
+          "source_tag": "产品"
+        }
+      ],
+      "related": [
+        {
+          "term": "recall",
+          "relation_type": "related",
+          "note_zh": "回忆、提取"
+        },
+        {
+          "term": "attrition",
+          "relation_type": "antonym",
+          "note_zh": "流失、损耗"
+        },
+        {
+          "term": "engagement",
+          "relation_type": "related",
+          "note_zh": "活跃度"
+        }
+      ]
+    },
+    {
+      "id": "en_stakeholder",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "stakeholder",
+      "phonetic_uk": "/ˈsteɪkhəʊldə/",
+      "phonetic_us": "/ˈsteɪkhoʊldər/",
+      "part_of_speech": "n.",
+      "meaning_zh": "利益相关者",
+      "definition_en": "A person with an interest or concern in something.",
+      "frequency_rank": 1000,
+      "books": [
+        "business"
+      ],
+      "examples": [
+        {
+          "sentence": "Open-source maintainers listen closely to community stakeholders.",
+          "translation_zh": "开源维护者会认真倾听社区利益相关者的声音。",
+          "source_tag": "开源"
+        },
+        {
+          "sentence": "Align all stakeholders on the launch timeline early.",
+          "translation_zh": "尽早让所有利益相关者就上线时间表达成一致。",
+          "source_tag": "管理"
+        }
+      ],
+      "related": [
+        {
+          "term": "shareholder",
+          "relation_type": "similar_form",
+          "note_zh": "辨析：股东（仅指持股人）"
+        },
+        {
+          "term": "participant",
+          "relation_type": "synonym",
+          "note_zh": "参与者"
+        },
+        {
+          "term": "constituent",
+          "relation_type": "synonym",
+          "note_zh": "选民/相关群体"
+        }
+      ]
+    },
+    {
+      "id": "en_synergy",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "synergy",
+      "phonetic_uk": "/ˈsɪnədʒi/",
+      "phonetic_us": "/ˈsɪnərdʒi/",
+      "part_of_speech": "n.",
+      "meaning_zh": "协同效应",
+      "definition_en": "Combined interaction producing an effect greater than the sum.",
+      "frequency_rank": 1000,
+      "books": [
+        "business"
+      ],
+      "examples": [
+        {
+          "sentence": "Sound and example sentences create strong learning synergy.",
+          "translation_zh": "发音与例句配合能产生强大的学习协同效应。",
+          "source_tag": "教育"
+        },
+        {
+          "sentence": "The two teams found real synergy after merging workflows.",
+          "translation_zh": "两个团队合并工作流后产生了真正的协同效应。",
+          "source_tag": "管理"
+        }
+      ],
+      "related": [
+        {
+          "term": "collaboration",
+          "relation_type": "synonym",
+          "note_zh": "协作"
+        },
+        {
+          "term": "friction",
+          "relation_type": "antonym",
+          "note_zh": "摩擦、内耗"
+        },
+        {
+          "term": "alignment",
+          "relation_type": "related",
+          "note_zh": "对齐一致"
+        }
+      ]
+    },
+    {
+      "id": "en_trade_off",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "trade-off",
+      "phonetic_uk": "/ˈtreɪd ɒf/",
+      "phonetic_us": "/ˈtreɪd ɔːf/",
+      "part_of_speech": "n.",
+      "meaning_zh": "权衡；取舍",
+      "definition_en": "A balance achieved between two desirable but incompatible features.",
+      "frequency_rank": 1000,
+      "books": [
+        "business",
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "Using local TTS is a pragmatic trade-off for zero server cost.",
+          "translation_zh": "采用本地语音是在零服务器成本下的务实权衡。",
+          "source_tag": "架构"
+        },
+        {
+          "sentence": "Every roadmap involves a trade-off between scope and speed.",
+          "translation_zh": "每份路线图都在范围与速度之间做权衡。",
+          "source_tag": "产品"
+        }
+      ],
+      "related": [
+        {
+          "term": "compromise",
+          "relation_type": "synonym",
+          "note_zh": "折中"
+        },
+        {
+          "term": "balance",
+          "relation_type": "synonym",
+          "note_zh": "平衡"
+        },
+        {
+          "term": "concession",
+          "relation_type": "related",
+          "note_zh": "让步"
+        }
+      ]
+    },
+    {
+      "id": "en_arbitrage",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "arbitrage",
+      "phonetic_uk": "/ˈɑːbɪtrɑːʒ/",
+      "phonetic_us": "/ˈɑːrbɪtrɑːʒ/",
+      "part_of_speech": "n.",
+      "meaning_zh": "套利",
+      "definition_en": "Buying and selling the same asset in different markets for profit.",
+      "frequency_rank": 1000,
+      "books": [
+        "finance"
+      ],
+      "examples": [
+        {
+          "sentence": "High-frequency desks race to close tiny arbitrage gaps.",
+          "translation_zh": "高频交易台争相捕捉微小的套利价差。",
+          "source_tag": "市场"
+        },
+        {
+          "sentence": "Currency arbitrage narrows as markets become more liquid.",
+          "translation_zh": "随着市场流动性提高，外汇套利空间会收窄。",
+          "source_tag": "金融"
+        }
+      ],
+      "related": [
+        {
+          "term": "speculation",
+          "relation_type": "related",
+          "note_zh": "投机（风险更高）"
+        },
+        {
+          "term": "hedging",
+          "relation_type": "related",
+          "note_zh": "对冲（用于避险）"
+        },
+        {
+          "term": "spread",
+          "relation_type": "related",
+          "note_zh": "价差"
+        }
+      ]
+    },
+    {
+      "id": "en_asset",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "asset",
+      "phonetic_uk": "/ˈæset/",
+      "phonetic_us": "/ˈæset/",
+      "part_of_speech": "n.",
+      "meaning_zh": "资产；宝贵财富",
+      "definition_en": "A useful or valuable thing, person, or property.",
+      "frequency_rank": 1000,
+      "books": [
+        "finance",
+        "business"
+      ],
+      "examples": [
+        {
+          "sentence": "A strong vocabulary is a lifelong personal asset.",
+          "translation_zh": "扎实的词汇量是受用终身的个人资产。",
+          "source_tag": "成长"
+        },
+        {
+          "sentence": "Investors diversified across equity and bond assets.",
+          "translation_zh": "投资者将资产分散配置在股票和债券上。",
+          "source_tag": "投资"
+        }
+      ],
+      "related": [
+        {
+          "term": "liability",
+          "relation_type": "antonym",
+          "note_zh": "负债"
+        },
+        {
+          "term": "equity",
+          "relation_type": "related",
+          "note_zh": "股权、净资产"
+        },
+        {
+          "term": "capital",
+          "relation_type": "synonym",
+          "note_zh": "资本"
+        }
+      ]
+    },
+    {
+      "id": "en_compound",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "compound",
+      "phonetic_uk": "/ˈkɒmpaʊnd/",
+      "phonetic_us": "/ˈkɑːmpaʊnd/",
+      "part_of_speech": "v./adj./n.",
+      "meaning_zh": "复利；复合的；加剧",
+      "definition_en": "Generate interest on accumulated interest; combine or worsen.",
+      "frequency_rank": 1000,
+      "books": [
+        "finance",
+        "cet6"
+      ],
+      "examples": [
+        {
+          "sentence": "Daily vocabulary reviews compound just like interest.",
+          "translation_zh": "每天的单词复习就像复利一样不断滚雪球。",
+          "source_tag": "学习"
+        },
+        {
+          "sentence": "Compound growth quietly transforms long-term portfolios.",
+          "translation_zh": "复利增长会悄然重塑长期投资组合。",
+          "source_tag": "理财"
+        }
+      ],
+      "related": [
+        {
+          "term": "accumulate",
+          "relation_type": "synonym",
+          "note_zh": "积累"
+        },
+        {
+          "term": "simple",
+          "relation_type": "antonym",
+          "note_zh": "单利的、简单的"
+        },
+        {
+          "term": "amplify",
+          "relation_type": "synonym",
+          "note_zh": "放大"
+        }
+      ]
+    },
+    {
+      "id": "en_dividend",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "dividend",
+      "phonetic_uk": "/ˈdɪvɪdend/",
+      "phonetic_us": "/ˈdɪvɪdend/",
+      "part_of_speech": "n.",
+      "meaning_zh": "股息；红利；回报",
+      "definition_en": "A sum of money paid regularly by a company to its shareholders.",
+      "frequency_rank": 1000,
+      "books": [
+        "finance"
+      ],
+      "examples": [
+        {
+          "sentence": "Patient study always pays a lasting dividend.",
+          "translation_zh": "耐心的学习终会带来持久的回报。",
+          "source_tag": "生活"
+        },
+        {
+          "sentence": "The firm raised its annual dividend for the tenth year.",
+          "translation_zh": "该公司连续第十年提高了年度股息。",
+          "source_tag": "财报"
+        }
+      ],
+      "related": [
+        {
+          "term": "yield",
+          "relation_type": "related",
+          "note_zh": "收益率"
+        },
+        {
+          "term": "payout",
+          "relation_type": "synonym",
+          "note_zh": "派息"
+        },
+        {
+          "term": "equity",
+          "relation_type": "related",
+          "note_zh": "股权"
+        }
+      ]
+    },
+    {
+      "id": "en_hedge",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "hedge",
+      "phonetic_uk": "/hedʒ/",
+      "phonetic_us": "/hedʒ/",
+      "part_of_speech": "v./n.",
+      "meaning_zh": "对冲；规避风险",
+      "definition_en": "Protect oneself against loss by making offsetting transactions.",
+      "frequency_rank": 1000,
+      "books": [
+        "finance"
+      ],
+      "examples": [
+        {
+          "sentence": "Exporters often hedge currency exposure with forwards.",
+          "translation_zh": "出口商常通过远期合约对冲汇率风险。",
+          "source_tag": "金融"
+        },
+        {
+          "sentence": "Gold is traditionally viewed as a hedge against inflation.",
+          "translation_zh": "黄金传统上被视为对抗通胀的对冲工具。",
+          "source_tag": "宏观"
+        }
+      ],
+      "related": [
+        {
+          "term": "mitigate",
+          "relation_type": "synonym",
+          "note_zh": "降低风险"
+        },
+        {
+          "term": "offset",
+          "relation_type": "synonym",
+          "note_zh": "抵消"
+        },
+        {
+          "term": "gamble",
+          "relation_type": "antonym",
+          "note_zh": "押注、豪赌"
+        }
+      ]
+    },
+    {
+      "id": "en_inflation",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "inflation",
+      "phonetic_uk": "/ɪnˈfleɪʃən/",
+      "phonetic_us": "/ɪnˈfleɪʃən/",
+      "part_of_speech": "n.",
+      "meaning_zh": "通货膨胀",
+      "definition_en": "A general increase in prices and fall in purchasing value of money.",
+      "frequency_rank": 1000,
+      "books": [
+        "finance",
+        "ielts"
+      ],
+      "examples": [
+        {
+          "sentence": "Central banks raise rates to cool persistent inflation.",
+          "translation_zh": "央行通过加息给持续的通胀降温。",
+          "source_tag": "宏观"
+        },
+        {
+          "sentence": "Wage growth barely kept pace with food inflation.",
+          "translation_zh": "工资增长勉强跟上食品通胀的步伐。",
+          "source_tag": "新闻"
+        }
+      ],
+      "related": [
+        {
+          "term": "deflation",
+          "relation_type": "antonym",
+          "note_zh": "通货紧缩"
+        },
+        {
+          "term": "stagflation",
+          "relation_type": "related",
+          "note_zh": "滞胀"
+        },
+        {
+          "term": "cpi",
+          "relation_type": "related",
+          "note_zh": "消费者物价指数"
+        }
+      ]
+    },
+    {
+      "id": "en_liquidity",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "liquidity",
+      "phonetic_uk": "/lɪˈkwɪdəti/",
+      "phonetic_us": "/lɪˈkwɪdəti/",
+      "part_of_speech": "n.",
+      "meaning_zh": "流动性；变现能力",
+      "definition_en": "The ease with which an asset can be converted into cash.",
+      "frequency_rank": 1000,
+      "books": [
+        "finance"
+      ],
+      "examples": [
+        {
+          "sentence": "Government bonds generally offer deep market liquidity.",
+          "translation_zh": "国债通常具备极高的市场流动性。",
+          "source_tag": "债券"
+        },
+        {
+          "sentence": "Startups monitor cash liquidity closely during slowdowns.",
+          "translation_zh": "初创企业在经济放缓期会密切关注现金流动性。",
+          "source_tag": "财务"
+        }
+      ],
+      "related": [
+        {
+          "term": "solvency",
+          "relation_type": "related",
+          "note_zh": "偿付能力（偏长期）"
+        },
+        {
+          "term": "illiquid",
+          "relation_type": "antonym",
+          "note_zh": "缺乏流动性的"
+        },
+        {
+          "term": "cash flow",
+          "relation_type": "related",
+          "note_zh": "现金流"
+        }
+      ]
+    },
+    {
+      "id": "en_portfolio",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "portfolio",
+      "phonetic_uk": "/pɔːtˈfəʊliəʊ/",
+      "phonetic_us": "/pɔːrtˈfoʊlioʊ/",
+      "part_of_speech": "n.",
+      "meaning_zh": "投资组合；作品集",
+      "definition_en": "A range of investments held by a person or firm; a set of works.",
+      "frequency_rank": 1000,
+      "books": [
+        "finance",
+        "business"
+      ],
+      "examples": [
+        {
+          "sentence": "Rebalance your portfolio once or twice a year.",
+          "translation_zh": "每年对投资组合做一到两次再平衡。",
+          "source_tag": "理财"
+        },
+        {
+          "sentence": "Her design portfolio showcases three open-source apps.",
+          "translation_zh": "她的设计作品集展示了三款开源应用。",
+          "source_tag": "设计"
+        }
+      ],
+      "related": [
+        {
+          "term": "diversification",
+          "relation_type": "related",
+          "note_zh": "分散化"
+        },
+        {
+          "term": "allocation",
+          "relation_type": "related",
+          "note_zh": "资产配置"
+        },
+        {
+          "term": "holding",
+          "relation_type": "synonym",
+          "note_zh": "持仓"
+        }
+      ]
+    },
+    {
+      "id": "en_recession",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "recession",
+      "phonetic_uk": "/rɪˈseʃən/",
+      "phonetic_us": "/rɪˈseʃən/",
+      "part_of_speech": "n.",
+      "meaning_zh": "经济衰退",
+      "definition_en": "A period of temporary economic decline during which trade falls.",
+      "frequency_rank": 1000,
+      "books": [
+        "finance",
+        "cet6"
+      ],
+      "examples": [
+        {
+          "sentence": "Defensive stocks tend to hold up better in a recession.",
+          "translation_zh": "防御性股票在经济衰退期往往更抗跌。",
+          "source_tag": "市场"
+        },
+        {
+          "sentence": "Economists debated whether a mild recession was looming.",
+          "translation_zh": "经济学家争论是否会出现温和衰退。",
+          "source_tag": "宏观"
+        }
+      ],
+      "related": [
+        {
+          "term": "downturn",
+          "relation_type": "synonym",
+          "note_zh": "下行期"
+        },
+        {
+          "term": "expansion",
+          "relation_type": "antonym",
+          "note_zh": "扩张期"
+        },
+        {
+          "term": "depression",
+          "relation_type": "related",
+          "note_zh": "萧条（更严重）"
+        }
+      ]
+    },
+    {
+      "id": "en_volatility",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "volatility",
+      "phonetic_uk": "/ˌvɒləˈtɪləti/",
+      "phonetic_us": "/ˌvɑːləˈtɪləti/",
+      "part_of_speech": "n.",
+      "meaning_zh": "波动性；动荡",
+      "definition_en": "Liability to change rapidly and unpredictably, especially for worse.",
+      "frequency_rank": 1000,
+      "books": [
+        "finance"
+      ],
+      "examples": [
+        {
+          "sentence": "Higher volatility usually widens option premiums.",
+          "translation_zh": "波动率上升通常会推高期权溢价。",
+          "source_tag": "衍生品"
+        },
+        {
+          "sentence": "Short-term volatility should not derail long-term plans.",
+          "translation_zh": "短期波动不应打乱长期计划。",
+          "source_tag": "投资"
+        }
+      ],
+      "related": [
+        {
+          "term": "fluctuation",
+          "relation_type": "synonym",
+          "note_zh": "起伏波动"
+        },
+        {
+          "term": "stability",
+          "relation_type": "antonym",
+          "note_zh": "稳定性"
+        },
+        {
+          "term": "turbulence",
+          "relation_type": "synonym",
+          "note_zh": "剧烈动荡"
+        }
+      ]
+    },
+    {
+      "id": "en_accessible",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "accessible",
+      "phonetic_uk": "/əkˈsesəbl/",
+      "phonetic_us": "/əkˈsesəbl/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "易获得的；平易近人的",
+      "definition_en": "Able to be reached, entered, or understood easily.",
+      "frequency_rank": 1000,
+      "books": [
+        "ielts",
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "Free open-source tools make education more accessible.",
+          "translation_zh": "免费开源工具让教育变得更加触手可及。",
+          "source_tag": "教育"
+        },
+        {
+          "sentence": "Clear typography makes dense notes feel accessible.",
+          "translation_zh": "清晰的排版让密集的笔记读起来很友好。",
+          "source_tag": "设计"
+        }
+      ],
+      "related": [
+        {
+          "term": "approachable",
+          "relation_type": "synonym",
+          "note_zh": "容易接近的"
+        },
+        {
+          "term": "inaccessible",
+          "relation_type": "antonym",
+          "note_zh": "难以触及的"
+        },
+        {
+          "term": "available",
+          "relation_type": "synonym",
+          "note_zh": "可用的"
+        }
+      ]
+    },
+    {
+      "id": "en_biodiversity",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "biodiversity",
+      "phonetic_uk": "/ˌbaɪəʊdaɪˈvɜːsəti/",
+      "phonetic_us": "/ˌbaɪoʊdaɪˈvɜːrsəti/",
+      "part_of_speech": "n.",
+      "meaning_zh": "生物多样性",
+      "definition_en": "The variety of plant and animal life in the world or a habitat.",
+      "frequency_rank": 1000,
+      "books": [
+        "ielts",
+        "toefl"
+      ],
+      "examples": [
+        {
+          "sentence": "Wetlands protect coastal towns and sustain rich biodiversity.",
+          "translation_zh": "湿地保护了沿海城镇，并维系着丰富的生物多样性。",
+          "source_tag": "环境"
+        },
+        {
+          "sentence": "Deforestation remains a major threat to biodiversity.",
+          "translation_zh": "森林砍伐仍是生物多样性的重大威胁。",
+          "source_tag": "真题"
+        }
+      ],
+      "related": [
+        {
+          "term": "ecosystem",
+          "relation_type": "related",
+          "note_zh": "生态系统"
+        },
+        {
+          "term": "habitat",
+          "relation_type": "related",
+          "note_zh": "栖息地"
+        },
+        {
+          "term": "conservation",
+          "relation_type": "related",
+          "note_zh": "保护"
+        }
+      ]
+    },
+    {
+      "id": "en_contemporary",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "contemporary",
+      "phonetic_uk": "/kənˈtempərəri/",
+      "phonetic_us": "/kənˈtempəreri/",
+      "part_of_speech": "adj./n.",
+      "meaning_zh": "当代的；同龄人",
+      "definition_en": "Living or occurring at the same time; belonging to the present.",
+      "frequency_rank": 1000,
+      "books": [
+        "ielts",
+        "cet6"
+      ],
+      "examples": [
+        {
+          "sentence": "Contemporary architecture favours natural light and curves.",
+          "translation_zh": "当代建筑偏爱自然采光与柔和曲线。",
+          "source_tag": "设计"
+        },
+        {
+          "sentence": "She was respected by all her contemporaries in the field.",
+          "translation_zh": "她受到同领域所有同辈人的尊敬。",
+          "source_tag": "人物"
+        }
+      ],
+      "related": [
+        {
+          "term": "modern",
+          "relation_type": "synonym",
+          "note_zh": "现代的"
+        },
+        {
+          "term": "ancient",
+          "relation_type": "antonym",
+          "note_zh": "古老的"
+        },
+        {
+          "term": "simultaneous",
+          "relation_type": "related",
+          "note_zh": "同时的"
+        }
+      ]
+    },
+    {
+      "id": "en_deterrent",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "deterrent",
+      "phonetic_uk": "/dɪˈterənt/",
+      "phonetic_us": "/dɪˈtɜːrənt/",
+      "part_of_speech": "n.",
+      "meaning_zh": "威慑物；阻碍因素",
+      "definition_en": "A thing that discourages someone from doing something.",
+      "frequency_rank": 1000,
+      "books": [
+        "ielts",
+        "tem8"
+      ],
+      "examples": [
+        {
+          "sentence": "Strict privacy rules act as a deterrent to data misuse.",
+          "translation_zh": "严格的隐私规则对数据滥用起到了威慑作用。",
+          "source_tag": "法律"
+        },
+        {
+          "sentence": "Cluttered interfaces are a real deterrent for new learners.",
+          "translation_zh": "杂乱的界面是劝退新学习者的真正阻碍。",
+          "source_tag": "产品"
+        }
+      ],
+      "related": [
+        {
+          "term": "obstacle",
+          "relation_type": "synonym",
+          "note_zh": "障碍"
+        },
+        {
+          "term": "incentive",
+          "relation_type": "antonym",
+          "note_zh": "激励因素"
+        },
+        {
+          "term": "discouragement",
+          "relation_type": "synonym",
+          "note_zh": "劝阻"
+        }
+      ]
+    },
+    {
+      "id": "en_sustainable",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "sustainable",
+      "phonetic_uk": "/səˈsteɪnəbl/",
+      "phonetic_us": "/səˈsteɪnəbl/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "可持续的",
+      "definition_en": "Able to be maintained at a certain rate or level long-term.",
+      "frequency_rank": 1000,
+      "books": [
+        "ielts",
+        "business",
+        "toefl"
+      ],
+      "examples": [
+        {
+          "sentence": "Twenty words a day is a sustainable pace for busy adults.",
+          "translation_zh": "对忙碌的成年人来说，每天二十个词是可持续的节奏。",
+          "source_tag": "学习"
+        },
+        {
+          "sentence": "Cities are investing heavily in sustainable transit.",
+          "translation_zh": "城市正在大力投资可持续的公共交通。",
+          "source_tag": "环境"
+        }
+      ],
+      "related": [
+        {
+          "term": "renewable",
+          "relation_type": "related",
+          "note_zh": "可再生的"
+        },
+        {
+          "term": "unsustainable",
+          "relation_type": "antonym",
+          "note_zh": "不可持续的"
+        },
+        {
+          "term": "viable",
+          "relation_type": "synonym",
+          "note_zh": "可行的"
+        }
+      ]
+    },
+    {
+      "id": "en_urbanization",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "urbanization",
+      "phonetic_uk": "/ˌɜːbənaɪˈzeɪʃən/",
+      "phonetic_us": "/ˌɜːrbənəˈzeɪʃən/",
+      "part_of_speech": "n.",
+      "meaning_zh": "城市化",
+      "definition_en": "The process of making an area more urban.",
+      "frequency_rank": 1000,
+      "books": [
+        "ielts",
+        "toefl"
+      ],
+      "examples": [
+        {
+          "sentence": "Rapid urbanization has transformed public infrastructure.",
+          "translation_zh": "快速城市化重塑了公共基础设施。",
+          "source_tag": "社会"
+        },
+        {
+          "sentence": "Balanced urbanization preserves green parks and heritage.",
+          "translation_zh": "均衡的城市化会保留绿地公园与历史遗产。",
+          "source_tag": "规划"
+        }
+      ],
+      "related": [
+        {
+          "term": "migration",
+          "relation_type": "related",
+          "note_zh": "人口迁移"
+        },
+        {
+          "term": "sprawl",
+          "relation_type": "related",
+          "note_zh": "无序蔓延"
+        },
+        {
+          "term": "rural",
+          "relation_type": "antonym",
+          "note_zh": "乡村的"
+        }
+      ]
+    },
+    {
+      "id": "en_hypothesis",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "hypothesis",
+      "phonetic_uk": "/haɪˈpɒθəsɪs/",
+      "phonetic_us": "/haɪˈpɑːθəsɪs/",
+      "part_of_speech": "n.",
+      "meaning_zh": "假设；假说",
+      "definition_en": "A proposed explanation made on the basis of limited evidence.",
+      "frequency_rank": 1000,
+      "books": [
+        "toefl",
+        "kaoyan"
+      ],
+      "examples": [
+        {
+          "sentence": "The team designed a simple test to verify the hypothesis.",
+          "translation_zh": "团队设计了一个简单实验来验证该假说。",
+          "source_tag": "科研"
+        },
+        {
+          "sentence": "Early results supported her initial hypothesis.",
+          "translation_zh": "初步结果支持了她最初的假设。",
+          "source_tag": "学术"
+        }
+      ],
+      "related": [
+        {
+          "term": "theory",
+          "relation_type": "related",
+          "note_zh": "理论（已获较多验证）"
+        },
+        {
+          "term": "assumption",
+          "relation_type": "synonym",
+          "note_zh": "前提假设"
+        },
+        {
+          "term": "proof",
+          "relation_type": "antonym",
+          "note_zh": "证据、定论"
+        }
+      ]
+    },
+    {
+      "id": "en_phenomenon",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "phenomenon",
+      "phonetic_uk": "/fəˈnɒmɪnən/",
+      "phonetic_us": "/fəˈnɑːmɪnən/",
+      "part_of_speech": "n.",
+      "meaning_zh": "现象；非凡之人",
+      "definition_en": "A fact or situation observed to exist or happen.",
+      "frequency_rank": 1000,
+      "books": [
+        "toefl",
+        "cet6"
+      ],
+      "examples": [
+        {
+          "sentence": "The spacing effect is a well-documented cognitive phenomenon.",
+          "translation_zh": "间隔效应是一种被充分证实的认知现象。",
+          "source_tag": "心理"
+        },
+        {
+          "sentence": "The aurora borealis is an unforgettable natural phenomenon.",
+          "translation_zh": "北极光是一种令人难忘的自然现象。",
+          "source_tag": "自然"
+        }
+      ],
+      "related": [
+        {
+          "term": "occurrence",
+          "relation_type": "synonym",
+          "note_zh": "事件、现象"
+        },
+        {
+          "term": "anomaly",
+          "relation_type": "related",
+          "note_zh": "异常现象"
+        },
+        {
+          "term": "phenomena",
+          "relation_type": "derived",
+          "note_zh": "复数形式：phenomena"
+        }
+      ]
+    },
+    {
+      "id": "en_photosynthesis",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "photosynthesis",
+      "phonetic_uk": "/ˌfəʊtəʊˈsɪnθəsɪs/",
+      "phonetic_us": "/ˌfoʊtoʊˈsɪnθəsɪs/",
+      "part_of_speech": "n.",
+      "meaning_zh": "光合作用",
+      "definition_en": "Process by which green plants synthesize food using sunlight.",
+      "frequency_rank": 1000,
+      "books": [
+        "toefl"
+      ],
+      "examples": [
+        {
+          "sentence": "Photosynthesis converts sunlight into chemical energy.",
+          "translation_zh": "光合作用将阳光转化为化学能。",
+          "source_tag": "生物"
+        },
+        {
+          "sentence": "Cloud cover temporarily slows down photosynthesis.",
+          "translation_zh": "云层覆盖会暂时减慢光合作用。",
+          "source_tag": "讲座"
+        }
+      ],
+      "related": [
+        {
+          "term": "chlorophyll",
+          "relation_type": "related",
+          "note_zh": "叶绿素"
+        },
+        {
+          "term": "respiration",
+          "relation_type": "related",
+          "note_zh": "呼吸作用"
+        },
+        {
+          "term": "carbon",
+          "relation_type": "related",
+          "note_zh": "碳元素"
+        }
+      ]
+    },
+    {
+      "id": "en_sediment",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "sediment",
+      "phonetic_uk": "/ˈsedɪmənt/",
+      "phonetic_us": "/ˈsedɪmənt/",
+      "part_of_speech": "n.",
+      "meaning_zh": "沉积物；沉淀",
+      "definition_en": "Matter that settles to the bottom of a liquid.",
+      "frequency_rank": 1000,
+      "books": [
+        "toefl"
+      ],
+      "examples": [
+        {
+          "sentence": "Rivers carry rich mineral sediment toward the delta.",
+          "translation_zh": "河流将富含矿物质的沉积物带向三角洲。",
+          "source_tag": "地理"
+        },
+        {
+          "sentence": "Layers of ancient sediment preserve tiny fossil shells.",
+          "translation_zh": "古老的沉积岩层保存着微小的化石贝壳。",
+          "source_tag": "考古"
+        }
+      ],
+      "related": [
+        {
+          "term": "deposit",
+          "relation_type": "synonym",
+          "note_zh": "堆积物"
+        },
+        {
+          "term": "residue",
+          "relation_type": "synonym",
+          "note_zh": "残留物"
+        },
+        {
+          "term": "erosion",
+          "relation_type": "related",
+          "note_zh": "侵蚀"
+        }
+      ]
+    },
+    {
+      "id": "en_tectonic",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "tectonic",
+      "phonetic_uk": "/tekˈtɒnɪk/",
+      "phonetic_us": "/tekˈtɑːnɪk/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "构造的；影响深远的",
+      "definition_en": "Relating to the structure of the earth's crust; major in scale.",
+      "frequency_rank": 1000,
+      "books": [
+        "toefl",
+        "finance"
+      ],
+      "examples": [
+        {
+          "sentence": "Mountain ranges form where tectonic plates slowly collide.",
+          "translation_zh": "山脉在构造板块缓慢碰撞处隆起。",
+          "source_tag": "地理"
+        },
+        {
+          "sentence": "AI tools triggered a tectonic shift in how we learn.",
+          "translation_zh": "人工智能工具引发了学习方式的深层变革。",
+          "source_tag": "评论"
+        }
+      ],
+      "related": [
+        {
+          "term": "seismic",
+          "relation_type": "related",
+          "note_zh": "地震的、剧变的"
+        },
+        {
+          "term": "structural",
+          "relation_type": "synonym",
+          "note_zh": "结构性的"
+        },
+        {
+          "term": "minor",
+          "relation_type": "antonym",
+          "note_zh": "微小的"
+        }
+      ]
+    },
+    {
+      "id": "en_alacrity",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "alacrity",
+      "phonetic_uk": "/əˈlækrəti/",
+      "phonetic_us": "/əˈlækrəti/",
+      "part_of_speech": "n.",
+      "meaning_zh": "欣然；敏捷",
+      "definition_en": "Brisk and cheerful readiness.",
+      "frequency_rank": 1000,
+      "books": [
+        "gre"
+      ],
+      "examples": [
+        {
+          "sentence": "She accepted the challenge with remarkable alacrity.",
+          "translation_zh": "她非常欣然且敏捷地接受了挑战。",
+          "source_tag": "填空"
+        },
+        {
+          "sentence": "He helped fix the bug with quiet alacrity.",
+          "translation_zh": "他利落而热心地帮忙修复了缺陷。",
+          "source_tag": "文学"
+        }
+      ],
+      "related": [
+        {
+          "term": "eagerness",
+          "relation_type": "synonym",
+          "note_zh": "热情、急切"
+        },
+        {
+          "term": "reluctance",
+          "relation_type": "antonym",
+          "note_zh": "不情愿"
+        },
+        {
+          "term": "apathy",
+          "relation_type": "antonym",
+          "note_zh": "冷漠"
+        }
+      ]
+    },
+    {
+      "id": "en_anomaly",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "anomaly",
+      "phonetic_uk": "/əˈnɒməli/",
+      "phonetic_us": "/əˈnɑːməli/",
+      "part_of_speech": "n.",
+      "meaning_zh": "异常；反常现象",
+      "definition_en": "Something that deviates from what is standard, normal, or expected.",
+      "frequency_rank": 1000,
+      "books": [
+        "gre",
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "The monitoring alert caught a sudden latency anomaly.",
+          "translation_zh": "监控告警捕获了一次突发的延迟异常。",
+          "source_tag": "运维"
+        },
+        {
+          "sentence": "That warm winter day was a curious statistical anomaly.",
+          "translation_zh": "那个温暖的冬日是一个奇特的统计异常。",
+          "source_tag": "科普"
+        }
+      ],
+      "related": [
+        {
+          "term": "aberration",
+          "relation_type": "synonym",
+          "note_zh": "偏差、反常"
+        },
+        {
+          "term": "norm",
+          "relation_type": "antonym",
+          "note_zh": "常态、规范"
+        },
+        {
+          "term": "outlier",
+          "relation_type": "synonym",
+          "note_zh": "离群值"
+        }
+      ]
+    },
+    {
+      "id": "en_cacophony",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "cacophony",
+      "phonetic_uk": "/kəˈkɒfəni/",
+      "phonetic_us": "/kəˈkɑːfəni/",
+      "part_of_speech": "n.",
+      "meaning_zh": "刺耳的嘈杂声",
+      "definition_en": "A harsh, discordant mixture of sounds.",
+      "frequency_rank": 1000,
+      "books": [
+        "gre",
+        "tem8"
+      ],
+      "examples": [
+        {
+          "sentence": "A cacophony of notifications breaks deep focus instantly.",
+          "translation_zh": "杂乱刺耳的通知声会瞬间打断深度专注。",
+          "source_tag": "生活"
+        },
+        {
+          "sentence": "Step inside the library to escape the street cacophony.",
+          "translation_zh": "走进图书馆，避开街道上的喧嚣。",
+          "source_tag": "描写"
+        }
+      ],
+      "related": [
+        {
+          "term": "discord",
+          "relation_type": "synonym",
+          "note_zh": "不和谐音"
+        },
+        {
+          "term": "harmony",
+          "relation_type": "antonym",
+          "note_zh": "和谐"
+        },
+        {
+          "term": "euphony",
+          "relation_type": "antonym",
+          "note_zh": "悦耳的声音"
+        }
+      ]
+    },
+    {
+      "id": "en_equivocal",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "equivocal",
+      "phonetic_uk": "/ɪˈkwɪvəkəl/",
+      "phonetic_us": "/ɪˈkwɪvəkəl/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "含糊的；模棱两可的",
+      "definition_en": "Open to more than one interpretation; uncertain in nature.",
+      "frequency_rank": 1000,
+      "books": [
+        "gre",
+        "tem8"
+      ],
+      "examples": [
+        {
+          "sentence": "Early test results were equivocal and needed more data.",
+          "translation_zh": "早期测试结果并不明确，还需要更多数据。",
+          "source_tag": "科研"
+        },
+        {
+          "sentence": "The spokesperson offered a carefully equivocal answer.",
+          "translation_zh": "发言人给出了一个措辞谨慎、模棱两可的回答。",
+          "source_tag": "新闻"
+        }
+      ],
+      "related": [
+        {
+          "term": "ambiguous",
+          "relation_type": "synonym",
+          "note_zh": "有歧义的"
+        },
+        {
+          "term": "unequivocal",
+          "relation_type": "antonym",
+          "note_zh": "毫不含糊的"
+        },
+        {
+          "term": "clear-cut",
+          "relation_type": "antonym",
+          "note_zh": "清晰的"
+        }
+      ]
+    },
+    {
+      "id": "en_fastidious",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "fastidious",
+      "phonetic_uk": "/fæsˈtɪdiəs/",
+      "phonetic_us": "/fæsˈtɪdiəs/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "挑剔的；极其讲究细节的",
+      "definition_en": "Very attentive to and concerned about accuracy and detail.",
+      "frequency_rank": 1000,
+      "books": [
+        "gre",
+        "tem8"
+      ],
+      "examples": [
+        {
+          "sentence": "She is fastidious about spacing, typography, and radii.",
+          "translation_zh": "她对间距、排版和圆角细节极其讲究。",
+          "source_tag": "设计"
+        },
+        {
+          "sentence": "A fastidious scholar checks every footnote twice.",
+          "translation_zh": "严谨的学者会把每一条脚注检查两遍。",
+          "source_tag": "学术"
+        }
+      ],
+      "related": [
+        {
+          "term": "meticulous",
+          "relation_type": "synonym",
+          "note_zh": "一丝不苟的"
+        },
+        {
+          "term": "sloppy",
+          "relation_type": "antonym",
+          "note_zh": "邋遢草率的"
+        },
+        {
+          "term": "particular",
+          "relation_type": "synonym",
+          "note_zh": "讲究的"
+        }
+      ]
+    },
+    {
+      "id": "en_obfuscate",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "obfuscate",
+      "phonetic_uk": "/ˈɒbfʌskeɪt/",
+      "phonetic_us": "/ˈɑːbfʌskeɪt/",
+      "part_of_speech": "v.",
+      "meaning_zh": "使模糊；混淆视听",
+      "definition_en": "Render obscure, unclear, or unintelligible.",
+      "frequency_rank": 1000,
+      "books": [
+        "gre",
+        "tech"
+      ],
+      "examples": [
+        {
+          "sentence": "Poor naming can obfuscate even simple business logic.",
+          "translation_zh": "糟糕的命名会让原本简单的业务逻辑变得晦涩。",
+          "source_tag": "工程"
+        },
+        {
+          "sentence": "Jargon should clarify ideas, never obfuscate them.",
+          "translation_zh": "专业术语应澄清观点，而非制造迷雾。",
+          "source_tag": "写作"
+        }
+      ],
+      "related": [
+        {
+          "term": "obscure",
+          "relation_type": "synonym",
+          "note_zh": "使晦涩"
+        },
+        {
+          "term": "clarify",
+          "relation_type": "antonym",
+          "note_zh": "阐明"
+        },
+        {
+          "term": "elucidate",
+          "relation_type": "antonym",
+          "note_zh": "解释清楚"
+        }
+      ]
+    },
+    {
+      "id": "en_pellucid",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "pellucid",
+      "phonetic_uk": "/pəˈluːsɪd/",
+      "phonetic_us": "/pəˈluːsɪd/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "清澈的；透明易懂的",
+      "definition_en": "Translucently clear; easily understood in style or meaning.",
+      "frequency_rank": 1000,
+      "books": [
+        "gre"
+      ],
+      "examples": [
+        {
+          "sentence": "His pellucid prose made quantum physics feel approachable.",
+          "translation_zh": "他清澈晓畅的文字让量子物理变得平易近人。",
+          "source_tag": "书评"
+        },
+        {
+          "sentence": "They floated above the pellucid mountain lake.",
+          "translation_zh": "他们泛舟于清澈见底的高山湖泊上。",
+          "source_tag": "文学"
+        }
+      ],
+      "related": [
+        {
+          "term": "lucid",
+          "relation_type": "synonym",
+          "note_zh": "清晰易懂的"
+        },
+        {
+          "term": "opaque",
+          "relation_type": "antonym",
+          "note_zh": "不透明、晦涩的"
+        },
+        {
+          "term": "transparent",
+          "relation_type": "synonym",
+          "note_zh": "透明的"
+        }
+      ]
+    },
+    {
+      "id": "en_taciturn",
+      "lang_code": "en",
+      "content_type": "word",
+      "headword": "taciturn",
+      "phonetic_uk": "/ˈtæsɪtɜːn/",
+      "phonetic_us": "/ˈtæsɪtɜːrn/",
+      "part_of_speech": "adj.",
+      "meaning_zh": "沉默寡言的",
+      "definition_en": "Reserved or uncommunicative in speech; saying little.",
+      "frequency_rank": 1000,
+      "books": [
+        "gre",
+        "tem8"
+      ],
+      "examples": [
+        {
+          "sentence": "Though taciturn in meetings, his notes were always razor sharp.",
+          "translation_zh": "他在会上虽沉默寡言，但写的笔记总是切中要害。",
+          "source_tag": "人物"
+        },
+        {
+          "sentence": "The taciturn lighthouse keeper welcomed us with warm tea.",
+          "translation_zh": "沉默寡言的灯塔看守人端上热茶欢迎了我们。",
+          "source_tag": "文学"
+        }
+      ],
+      "related": [
+        {
+          "term": "reticent",
+          "relation_type": "synonym",
+          "note_zh": "寡言克制的"
+        },
+        {
+          "term": "loquacious",
+          "relation_type": "antonym",
+          "note_zh": "健谈啰嗦的"
+        },
+        {
+          "term": "reserved",
+          "relation_type": "synonym",
+          "note_zh": "内敛的"
+        }
+      ]
+    }
+  ]
+}

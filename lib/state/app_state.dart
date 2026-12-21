@@ -1,0 +1,156 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../data/database.dart';
+import '../domain/fsrs.dart';
+import '../domain/models.dart';
+import '../services/audio_service.dart';
+
+class AppState extends ChangeNotifier {
+  final LangCatDatabase database = LangCatDatabase();
+  final AudioService audio = AudioService();
+  final FsrsEngine fsrs = const FsrsEngine();
+
+  bool _ready = false;
+  bool get ready => _ready;
+
+  String _activeBookId = LangCatDatabase.allMixBookId;
+  String get activeBookId => _activeBookId;
+
+  String _accentId = AccentOption.defaultAccentId;
+  String get accentId => _accentId;
+
+  double _speechRate = 0.48;
+  double get speechRate => _speechRate;
+
+  int _dailyNewGoal = 20;
+  int get dailyNewGoal => _dailyNewGoal;
+
+  int _dailyReviewCap = 60;
+  int get dailyReviewCap => _dailyReviewCap;
+
+  bool _autoPlayAudio = true;
+  bool get autoPlayAudio => _autoPlayAudio;
+
+  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode get themeMode => _themeMode;
+
+  List<Wordbook> _wordbooks = const [];
+  List<Wordbook> get wordbooks => _wordbooks;
+
+  StudySummary? _summary;
+  StudySummary? get summary => _summary;
+
+  Wordbook? get activeWordbook {
+    if (_wordbooks.isEmpty) return null;
+    return _wordbooks.firstWhere(
+      (b) => b.id == _activeBookId,
+      orElse: () => _wordbooks.first,
+    );
+  }
+
+  AccentOption get activeAccent => AccentOption.byId(_accentId);
+
+  Future<void> init() async {
+    final prefs = await SharedPreferences.getInstance();
+    _activeBookId = prefs.getString('active_book_id') ?? LangCatDatabase.allMixBookId;
+    _accentId = prefs.getString('accent_id') ?? AccentOption.defaultAccentId;
+    _speechRate = prefs.getDouble('speech_rate') ?? 0.48;
+    _dailyNewGoal = prefs.getInt('daily_new_goal') ?? 20;
+    _dailyReviewCap = prefs.getInt('daily_review_cap') ?? 60;
+    _autoPlayAudio = prefs.getBool('auto_play_audio') ?? true;
+    final tm = prefs.getString('theme_mode') ?? 'system';
+    _themeMode = tm == 'dark'
+        ? ThemeMode.dark
+        : tm == 'light'
+            ? ThemeMode.light
+            : ThemeMode.system;
+
+    await audio.init(accentId: _accentId, speechRate: _speechRate);
+    await refresh();
+    _ready = true;
+    notifyListeners();
+  }
+
+  Future<void> refresh() async {
+    _wordbooks = await database.getWordbooks();
+    _summary = await database.getSummary();
+    notifyListeners();
+  }
+
+  Future<void> setActiveBook(String bookId) async {
+    _activeBookId = bookId;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('active_book_id', bookId);
+    notifyListeners();
+  }
+
+  Future<void> setAccent(String accentId) async {
+    _accentId = accentId;
+    await audio.setAccent(accentId);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('accent_id', accentId);
+    notifyListeners();
+  }
+
+  Future<void> setSpeechRate(double rate) async {
+    _speechRate = rate.clamp(0.32, 0.72);
+    await audio.setSpeechRate(_speechRate);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('speech_rate', _speechRate);
+    notifyListeners();
+  }
+
+  Future<void> setGoals({required int dailyNew, required int dailyReviewCap}) async {
+    _dailyNewGoal = dailyNew.clamp(5, 200);
+    _dailyReviewCap = dailyReviewCap.clamp(10, 500);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('daily_new_goal', _dailyNewGoal);
+    await prefs.setInt('daily_review_cap', _dailyReviewCap);
+    notifyListeners();
+  }
+
+  Future<void> setAutoPlayAudio(bool value) async {
+    _autoPlayAudio = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('auto_play_audio', value);
+    notifyListeners();
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _themeMode = mode;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'theme_mode',
+      mode == ThemeMode.dark
+          ? 'dark'
+          : mode == ThemeMode.light
+              ? 'light'
+              : 'system',
+    );
+    notifyListeners();
+  }
+
+  Future<List<WordEntry>> buildQueue({String? bookId, bool shuffle = false}) {
+    return database.buildStudyQueue(
+      wordbookId: bookId ?? _activeBookId,
+      dailyNewLimit: _dailyNewGoal,
+      dailyReviewLimit: _dailyReviewCap,
+      shuffle: shuffle,
+    );
+  }
+
+  Future<FsrsCard> submitReview(WordEntry word, FsrsRating rating) async {
+    final card = await database.recordReview(
+      word: word,
+      rating: rating,
+      engine: fsrs,
+    );
+    await refresh();
+    return card;
+  }
+
+  Future<void> resetAllProgress() async {
+    await database.resetProgress();
+    await refresh();
+  }
+}
