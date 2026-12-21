@@ -4,7 +4,7 @@ import '../data/database.dart';
 import '../domain/fsrs.dart';
 import '../domain/models.dart';
 import '../services/audio_service.dart';
-import '../services/azure_tts_service.dart';
+import '../services/google_tts_service.dart';
 import '../services/launcher_icon_service.dart';
 
 class AppState extends ChangeNotifier {
@@ -36,13 +36,19 @@ class AppState extends ChangeNotifier {
   bool _preferOfflineTts = false;
   bool get preferOfflineTts => _preferOfflineTts;
 
-  String _azureKey = '';
-  String get azureKey => _azureKey;
+  String _googleKey = '';
+  String get googleKey => _googleKey;
 
-  String _azureRegion = AzureRegionOption.defaultRegion;
-  String get azureRegion => _azureRegion;
+  String _googleModel = GoogleTtsModelOption.defaultModel;
+  String get googleModel => _googleModel;
 
-  bool get hasAzureKey => _azureKey.trim().isNotEmpty;
+  String _googleVoice = '';
+  String get googleVoice => _googleVoice;
+
+  String _proxyUrl = '';
+  String get proxyUrl => _proxyUrl;
+
+  bool get hasGoogleKey => _googleKey.trim().isNotEmpty;
 
   ThemeMode _themeMode = ThemeMode.system;
   ThemeMode get themeMode => _themeMode;
@@ -80,8 +86,10 @@ class AppState extends ChangeNotifier {
     _dailyReviewCap = prefs.getInt('daily_review_cap') ?? 60;
     _autoPlayAudio = prefs.getBool('auto_play_audio') ?? true;
     _preferOfflineTts = prefs.getBool('prefer_offline_tts') ?? false;
-    _azureKey = prefs.getString('azure_speech_key') ?? '';
-    _azureRegion = prefs.getString('azure_speech_region') ?? AzureRegionOption.defaultRegion;
+    _googleKey = prefs.getString('gcloud_tts_key') ?? '';
+    _googleModel = prefs.getString('gcloud_tts_model') ?? GoogleTtsModelOption.defaultModel;
+    _googleVoice = prefs.getString('gcloud_tts_voice') ?? '';
+    _proxyUrl = prefs.getString('gcloud_tts_proxy') ?? '';
     final tm = prefs.getString('theme_mode') ?? 'system';
     _themeMode = tm == 'dark'
         ? ThemeMode.dark
@@ -93,8 +101,10 @@ class AppState extends ChangeNotifier {
       accentId: _accentId,
       speechRate: _speechRate,
       preferOfflineTts: _preferOfflineTts,
-      azureKey: _azureKey,
-      azureRegion: _azureRegion,
+      googleKey: _googleKey,
+      googleModel: _googleModel,
+      googleVoice: _googleVoice,
+      proxyUrl: _proxyUrl,
     );
     await refresh();
     _ready = true;
@@ -169,13 +179,41 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setAzureConfig({required String key, required String region}) async {
-    _azureKey = key.trim();
-    _azureRegion = region.trim().isEmpty ? AzureRegionOption.defaultRegion : region.trim();
-    audio.setAzureConfig(key: _azureKey, region: _azureRegion);
+  Future<void> setGoogleVoice(String voiceName) async {
+    _googleVoice = voiceName.trim();
+    audio.setGoogleConfig(
+      key: _googleKey,
+      modelId: _googleModel,
+      voiceName: _googleVoice,
+      proxyUrl: _proxyUrl,
+    );
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('azure_speech_key', _azureKey);
-    await prefs.setString('azure_speech_region', _azureRegion);
+    await prefs.setString('gcloud_tts_voice', _googleVoice);
+    notifyListeners();
+  }
+
+  Future<void> setGoogleConfig({
+    required String key,
+    required String modelId,
+    String? voiceName,
+    required String proxyUrl,
+  }) async {
+    _googleKey = key.trim();
+    _googleModel =
+        modelId.trim().isEmpty ? GoogleTtsModelOption.defaultModel : modelId.trim();
+    if (voiceName != null) _googleVoice = voiceName.trim();
+    _proxyUrl = proxyUrl.trim();
+    audio.setGoogleConfig(
+      key: _googleKey,
+      modelId: _googleModel,
+      voiceName: _googleVoice,
+      proxyUrl: _proxyUrl,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('gcloud_tts_key', _googleKey);
+    await prefs.setString('gcloud_tts_model', _googleModel);
+    await prefs.setString('gcloud_tts_voice', _googleVoice);
+    await prefs.setString('gcloud_tts_proxy', _proxyUrl);
     notifyListeners();
   }
 

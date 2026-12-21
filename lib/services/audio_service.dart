@@ -7,7 +7,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../domain/models.dart';
-import 'azure_tts_service.dart';
+import 'google_tts_service.dart';
 
 class AudioCacheStats {
   final int fileCount;
@@ -28,10 +28,10 @@ class AudioCacheStats {
   }
 }
 
-/// Multi-accent audio engine backed by official Microsoft Azure Speech REST API:
+/// Multi-accent audio engine backed by official Google Cloud Text-to-Speech REST API:
 /// 1) Local MP3 cache first (instant replay, full STREAM_MUSIC media volume).
-/// 2) Azure Neural Speech synthesis (genuine distinct voices, free F0 = 500k chars/month).
-/// 3) Prompts user clearly to configure Azure Key when missing (unless offline-only mode is enabled).
+/// 2) Google Cloud TTS synthesis (WaveNet 4M / Neural2 1M chars/month free) with optional HTTP proxy.
+/// 3) Prompts user clearly to configure API Key when missing (unless offline-only mode is enabled).
 class AudioService {
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _player = AudioPlayer();
@@ -43,8 +43,10 @@ class AudioService {
   double _speechRate = 0.48;
   String _currentAccentId = AccentOption.defaultAccentId;
   bool _preferOfflineTts = false;
-  String _azureKey = '';
-  String _azureRegion = AzureRegionOption.defaultRegion;
+  String _googleKey = '';
+  String _googleModel = GoogleTtsModelOption.defaultModel;
+  String _googleVoice = '';
+  String _proxyUrl = '';
   int _speakSeq = 0;
   String _lastSource = '';
 
@@ -54,25 +56,31 @@ class AudioService {
   String get currentAccentId => _currentAccentId;
   double get speechRate => _speechRate;
   bool get preferOfflineTts => _preferOfflineTts;
-  String get azureKey => _azureKey;
-  String get azureRegion => _azureRegion;
+  String get googleKey => _googleKey;
+  String get googleModel => _googleModel;
+  String get googleVoice => _googleVoice;
+  String get proxyUrl => _proxyUrl;
   String get lastSource => _lastSource;
-  bool get hasAzureKey => _azureKey.trim().isNotEmpty;
+  bool get hasGoogleKey => _googleKey.trim().isNotEmpty;
 
   Future<void> init({
     String? accentId,
     double? speechRate,
     bool? preferOfflineTts,
-    String? azureKey,
-    String? azureRegion,
+    String? googleKey,
+    String? googleModel,
+    String? googleVoice,
+    String? proxyUrl,
   }) async {
     if (accentId != null) _currentAccentId = accentId;
     if (speechRate != null) _speechRate = speechRate;
     if (preferOfflineTts != null) _preferOfflineTts = preferOfflineTts;
-    if (azureKey != null) _azureKey = azureKey.trim();
-    if (azureRegion != null && azureRegion.trim().isNotEmpty) {
-      _azureRegion = azureRegion.trim();
+    if (googleKey != null) _googleKey = googleKey.trim();
+    if (googleModel != null && googleModel.trim().isNotEmpty) {
+      _googleModel = googleModel.trim();
     }
+    if (googleVoice != null) _googleVoice = googleVoice.trim();
+    if (proxyUrl != null) _proxyUrl = proxyUrl.trim();
 
     await _configurePlayer();
     await _initTts();
@@ -130,9 +138,17 @@ class AudioService {
     _preferOfflineTts = value;
   }
 
-  void setAzureConfig({required String key, required String region}) {
-    _azureKey = key.trim();
-    _azureRegion = region.trim().isEmpty ? AzureRegionOption.defaultRegion : region.trim();
+  void setGoogleConfig({
+    required String key,
+    required String modelId,
+    String? voiceName,
+    required String proxyUrl,
+  }) {
+    _googleKey = key.trim();
+    _googleModel =
+        modelId.trim().isEmpty ? GoogleTtsModelOption.defaultModel : modelId.trim();
+    if (voiceName != null) _googleVoice = voiceName.trim();
+    _proxyUrl = proxyUrl.trim();
   }
 
   Future<Directory> _cacheDir() async {
@@ -145,7 +161,10 @@ class AudioService {
   }
 
   String _cacheKey(String accentId, String text) {
-    final normalized = 'azure|$accentId|${text.trim().toLowerCase()}';
+    final resolvedVoice =
+        GoogleTtsService.resolveVoice(accentId, _googleModel, _googleVoice);
+    final normalized =
+        'gcloud|$_googleModel|$resolvedVoice|$accentId|${text.trim().toLowerCase()}';
     final digest = sha1.convert(utf8.encode(normalized)).toString();
     final safeAccent = accentId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
     return '${safeAccent}_$digest.mp3';
@@ -237,21 +256,23 @@ class AudioService {
           return _lastSource;
         }
 
-        // 2. Prompt clearly if Azure Key is not configured yet
-        if (!hasAzureKey) {
-          const msg = '请先在「设置 → 语音与口音」配置 Azure Speech Key';
+        // 2. Prompt clearly if Google Cloud TTS Key is not configured yet
+        if (!hasGoogleKey) {
+          const msg = '请先在「设置 → 语音与口音」配置 Google Cloud TTS Key';
           onNotice?.call(msg);
-          _lastSource = '未配置 Azure Key';
+          _lastSource = '未配置 Google TTS Key';
           return _lastSource;
         }
 
-        // 3. Synthesize via official Azure Speech REST API
-        final res = await AzureTtsService.synthesizeMp3(
+        // 3. Synthesize via official Google Cloud TTS REST API
+        final res = await GoogleTtsService.synthesizeMp3(
           text: content,
           accentId: chosenAccent,
           speechRate: _speechRate,
-          apiKey: _azureKey,
-          region: _azureRegion,
+          apiKey: _googleKey,
+          modelId: _googleModel,
+          voiceNameOverride: _googleVoice,
+          proxyUrl: _proxyUrl,
         );
         if (reqSeq != _speakSeq) return _lastSource;
 
@@ -262,19 +283,19 @@ class AudioService {
           if (reqSeq != _speakSeq) return _lastSource;
 
           await _player.setVolume(1.0);
-          await _player.setPlaybackRate(1.0); // Rate already applied in SSML
+          await _player.setPlaybackRate(1.0); // Rate already applied in audioConfig
           await _player.play(DeviceFileSource(file.path), volume: 1.0);
           _lastSource = res.sourceLabel;
           return _lastSource;
         }
 
-        final errMsg = res.error ?? 'Azure 语音合成失败';
+        final errMsg = res.error ?? 'Google TTS 语音合成失败';
         onNotice?.call(errMsg);
         _lastSource = errMsg;
         return _lastSource;
       } catch (e) {
-        debugPrint('Azure playback error: $e');
-        const msg = '语音播放失败，请检查网络或 Azure 配置';
+        debugPrint('Google TTS playback error: $e');
+        const msg = '语音播放失败，请检查代理或 Google 配置';
         onNotice?.call(msg);
         _lastSource = msg;
         return _lastSource;

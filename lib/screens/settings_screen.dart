@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../design_system/design_system.dart';
 import '../domain/models.dart';
-import '../services/azure_tts_service.dart';
+import '../services/google_tts_service.dart';
 import '../services/updater_service.dart';
 import '../state/app_state.dart';
 
@@ -81,8 +81,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.record_voice_over_rounded,
                       iconColor: const Color(0xFF2E9C94),
                       title: '语音与口音',
-                      subtitle: !state.preferOfflineTts && !state.hasAzureKey
-                          ? '${state.activeAccent.flag} ${state.activeAccent.label} · 未配置 Azure Key'
+                      subtitle: !state.preferOfflineTts && !state.hasGoogleKey
+                          ? '${state.activeAccent.flag} ${state.activeAccent.label} · 未配置 Google TTS Key'
                           : '${state.activeAccent.flag} ${state.activeAccent.label} · ${(state.speechRate * 2).toStringAsFixed(1)}x',
                       onTap: () => _push(const _AudioSettingsPage()),
                     ),
@@ -263,43 +263,72 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
   String _status = '';
   bool _playing = false;
   bool _obscureKey = true;
-  bool _savingAzure = false;
+  bool _savingConfig = false;
   late final TextEditingController _keyController;
-  late String _region;
+  late final TextEditingController _proxyController;
+  late String _modelId;
 
   @override
   void initState() {
     super.initState();
     final state = context.read<AppState>();
-    _keyController = TextEditingController(text: state.azureKey);
-    _region = state.azureRegion;
+    _keyController = TextEditingController(text: state.googleKey);
+    _proxyController = TextEditingController(text: state.proxyUrl);
+    _modelId = state.googleModel;
   }
 
   @override
   void dispose() {
     _keyController.dispose();
+    _proxyController.dispose();
     super.dispose();
   }
 
-  Future<void> _saveAzureConfig(AppState state) async {
-    if (_savingAzure) return;
-    setState(() => _savingAzure = true);
+  Future<void> _saveGoogleConfig(AppState state) async {
+    if (_savingConfig) return;
     final messenger = ScaffoldMessenger.of(context);
-    await state.setAzureConfig(
+    final proxyText = _proxyController.text.trim();
+    final check = GoogleTtsService.validateProxy(proxyText);
+    if (check == 'UNSUPPORTED_NODE_URI') {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('请先在 v2rayNG/NekoBox 启动该节点，此处填本地 HTTP 代理（如 127.0.0.1:10809）或留空走系统 VPN'),
+        ),
+      );
+      return;
+    }
+    if (check == 'UNSUPPORTED_SOCKS') {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('请填写 HTTP 代理端口（如 127.0.0.1:10809 或 7890），或留空走系统 VPN'),
+        ),
+      );
+      return;
+    }
+    if (check == 'INVALID_PROXY') {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('代理地址格式无效，示例：127.0.0.1:10809')),
+      );
+      return;
+    }
+
+    setState(() => _savingConfig = true);
+    await state.setGoogleConfig(
       key: _keyController.text,
-      region: _region,
+      modelId: _modelId,
+      proxyUrl: proxyText,
     );
     if (!mounted) return;
-    setState(() => _savingAzure = false);
+    setState(() => _savingConfig = false);
     final configured = _keyController.text.trim().isNotEmpty;
     messenger.showSnackBar(
       SnackBar(
-        content: Text(configured ? '已保存 Azure Speech 配置' : '已清空 Azure Speech Key'),
+        content: Text(configured ? '已保存 Google Cloud TTS 配置' : '已清空 Google Cloud TTS Key'),
       ),
     );
   }
 
-  void _showAzureTutorialDialog() {
+  void _showGoogleTutorialDialog() {
     final p = GlobalMeowPalette.of(context);
     showLCDialog<void>(
       context: context,
@@ -314,7 +343,7 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '如何申请免费 Azure Speech Key',
+                    'Google Cloud TTS 申请与代理说明',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -326,29 +355,29 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
             ),
             const SizedBox(height: 12),
             Text(
-              '微软 Azure 语音服务提供免费 F0 套餐，每月包含 50 万字符高清神经网络语音额度，足够日常背单词使用，且支持多国口音。',
+              'WaveNet 模型每月包含 400 万字符免费额度，Neural2 每月 100 万字符免费，搭配本地 MP3 缓存，个人背单词完全用不完。',
               style: TextStyle(fontSize: 13, color: p.textSecondary, height: 1.5),
             ),
             const SizedBox(height: 14),
             const _TutorialStep(
               step: '1',
-              title: '注册/登录 Azure 账号',
-              detail: '打开 portal.azure.com 并登录微软账号。',
+              title: '打开 Google Cloud 控制台',
+              detail: '访问 console.cloud.google.com，创建一个项目并关联结算账户（免费额度内不会扣费）。',
             ),
             const _TutorialStep(
               step: '2',
-              title: '创建 Speech（语音）资源',
-              detail: '点击「创建资源」，搜索并选择 Speech（语音服务），点击「创建」。',
+              title: '启用 Text-to-Speech API',
+              detail: '在「API 和服务 → 库」中搜索 Cloud Text-to-Speech API，点击「启用」。',
             ),
             const _TutorialStep(
               step: '3',
-              title: '选择区域与免费套餐',
-              detail: '区域推荐选择 East Asia（eastasia，大陆访问延迟较低）；定价层务必选择 Free F0（免费层）。',
+              title: '创建 API 密钥',
+              detail: '在「API 和服务 → 凭据」点击「创建凭据 → API 密钥」，复制生成的密钥粘贴到下方（建议限制仅允许调用 Text-to-Speech API）。',
             ),
             const _TutorialStep(
               step: '4',
-              title: '复制密钥与区域',
-              detail: '创建完成后进入该资源，点击左侧「密钥和终结点」（Keys and Endpoint），复制 KEY 1 与 Location/Region（如 eastasia），粘贴到下方并保存。',
+              title: '代理配置（国内网络必看）',
+              detail: '如果你已开启 v2rayNG / NekoBox / Clash 的 VPN 模式，代理地址可留空直接连通；若只开启局部代理，请填写本地 HTTP 代理地址（如 http://127.0.0.1:10809 或 127.0.0.1:7890）。',
             ),
             const SizedBox(height: 8),
             Container(
@@ -359,7 +388,7 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
                 borderRadius: BorderRadius.circular(GlobalMeowRadii.sm),
               ),
               child: Text(
-                '提示：密钥仅保存在你的本地设备中，不会上传到任何第三方服务器。',
+                '提示：API Key 与代理地址仅保存在你的本地设备中，不会上传到任何第三方服务器。',
                 style: TextStyle(fontSize: 11.5, color: p.textMuted, height: 1.4),
               ),
             ),
@@ -389,6 +418,33 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
     });
   }
 
+  InputDecoration _inputDecoration(
+    GlobalMeowPalette p, {
+    required String hint,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(fontSize: 13, color: p.textMuted),
+      filled: true,
+      fillColor: p.surfaceAlt,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+        borderSide: BorderSide(color: p.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+        borderSide: BorderSide(color: p.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+        borderSide: BorderSide(color: p.primary, width: 1.5),
+      ),
+      suffixIcon: suffixIcon,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = GlobalMeowPalette.of(context);
@@ -405,18 +461,18 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
               Row(
                 children: [
                   Text(
-                    'Azure Speech 配置',
+                    'Google Cloud TTS 配置',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.text),
                   ),
                   const SizedBox(width: 8),
                   LCBadge(
-                    text: state.hasAzureKey ? '已配置' : '未配置',
-                    color: state.hasAzureKey ? GlobalMeowColors.good : GlobalMeowColors.hard,
+                    text: state.hasGoogleKey ? '已配置' : '未配置',
+                    color: state.hasGoogleKey ? GlobalMeowColors.good : GlobalMeowColors.hard,
                   ),
                   const Spacer(),
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: _showAzureTutorialDialog,
+                    onTap: _showGoogleTutorialDialog,
                     child: Padding(
                       padding: const EdgeInsets.all(4),
                       child: Row(
@@ -447,24 +503,9 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
                 autocorrect: false,
                 enableSuggestions: false,
                 style: TextStyle(fontSize: 14, color: p.text),
-                decoration: InputDecoration(
-                  hintText: '粘贴你的 Azure Speech Key',
-                  hintStyle: TextStyle(fontSize: 13, color: p.textMuted),
-                  filled: true,
-                  fillColor: p.surfaceAlt,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
-                    borderSide: BorderSide(color: p.border),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
-                    borderSide: BorderSide(color: p.border),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
-                    borderSide: BorderSide(color: p.primary, width: 1.5),
-                  ),
+                decoration: _inputDecoration(
+                  p,
+                  hint: '粘贴你的 Google Cloud API Key',
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscureKey ? Icons.visibility_off_rounded : Icons.visibility_rounded,
@@ -476,34 +517,55 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
                 ),
               ),
               const SizedBox(height: 14),
-              Text('服务区域（Region）', style: TextStyle(fontSize: 13, color: p.textMuted)),
+              Text('语音模型', style: TextStyle(fontSize: 13, color: p.textMuted)),
               const SizedBox(height: 6),
               LCSelect<String>(
-                title: '选择 Azure 服务区域',
-                value: _region,
-                options: AzureRegionOption.all
+                title: '选择 Google 语音模型',
+                value: _modelId,
+                options: GoogleTtsModelOption.all
                     .map(
-                      (r) => LCSelectOption<String>(
-                        value: r.id,
-                        label: r.label,
-                        subtitle: r.subtitle,
-                        icon: Icons.public_rounded,
+                      (m) => LCSelectOption<String>(
+                        value: m.id,
+                        label: m.label,
+                        subtitle: m.subtitle,
+                        icon: Icons.graphic_eq_rounded,
                       ),
                     )
                     .toList(),
-                onChanged: (id) => setState(() => _region = id),
+                onChanged: (id) => setState(() => _modelId = id),
+              ),
+              const SizedBox(height: 14),
+              Text('HTTP 代理（可选）', style: TextStyle(fontSize: 13, color: p.textMuted)),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _proxyController,
+                autocorrect: false,
+                enableSuggestions: false,
+                keyboardType: TextInputType.url,
+                style: TextStyle(fontSize: 14, color: p.text),
+                decoration: _inputDecoration(
+                  p,
+                  hint: '留空走系统 VPN，或填 127.0.0.1:10809',
+                  suffixIcon: _proxyController.text.isNotEmpty
+                      ? IconButton(
+                          icon: Icon(Icons.clear_rounded, size: 18, color: p.textMuted),
+                          onPressed: () => setState(() => _proxyController.clear()),
+                        )
+                      : null,
+                ),
+                onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 14),
               LCButton(
-                label: _savingAzure ? '保存中...' : '保存配置',
+                label: _savingConfig ? '保存中...' : '保存配置',
                 icon: Icons.check_rounded,
-                loading: _savingAzure,
+                loading: _savingConfig,
                 expanded: true,
-                onPressed: () => _saveAzureConfig(state),
+                onPressed: () => _saveGoogleConfig(state),
               ),
               const SizedBox(height: 8),
               Text(
-                '密钥仅存储在本地设备，未配置时点击播放会提示配置；你也可以在下方开启离线系统语音。',
+                '使用 v2rayNG / NekoBox 开启 VLESS+Reality 节点后，直接留空（VPN 模式）或填入其本地 HTTP 代理端口即可。',
                 style: TextStyle(fontSize: 11.5, color: p.textMuted, height: 1.4),
               ),
             ],
@@ -515,10 +577,10 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('默认发音口音', style: TextStyle(fontSize: 13, color: p.textMuted)),
+              Text('发音地区', style: TextStyle(fontSize: 13, color: p.textMuted)),
               const SizedBox(height: 8),
               LCSelect<String>(
-                title: '选择默认发音口音',
+                title: '选择发音地区',
                 value: state.accentId,
                 searchable: true,
                 options: AccentOption.all
@@ -533,7 +595,39 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
                       ),
                     )
                     .toList(),
-                onChanged: (id) => state.setAccent(id),
+                onChanged: (id) async {
+                  await state.setAccent(id);
+                  final defaultVoice = GoogleTtsService.defaultVoiceForAccent(
+                    id,
+                    state.googleModel,
+                  );
+                  await state.setGoogleVoice(defaultVoice);
+                },
+              ),
+              const SizedBox(height: 16),
+              Text('发音音色（免费层级）', style: TextStyle(fontSize: 13, color: p.textMuted)),
+              const SizedBox(height: 8),
+              LCSelect<String>(
+                title: '选择发音音色',
+                value: GoogleTtsService.resolveVoice(
+                  state.accentId,
+                  state.googleModel,
+                  state.googleVoice,
+                ),
+                options: GoogleTtsService.voicesFor(
+                  state.accentId,
+                  state.googleModel,
+                )
+                    .map(
+                      (v) => LCSelectOption<String>(
+                        value: v.id,
+                        label: v.label,
+                        subtitle: '${v.gender}声 · ${v.id}',
+                        icon: Icons.record_voice_over_rounded,
+                      ),
+                    )
+                    .toList(),
+                onChanged: (voiceId) => state.setGoogleVoice(voiceId),
               ),
               const SizedBox(height: 18),
               Row(
@@ -584,7 +678,7 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '关闭时使用 Azure 神经语音并自动缓存本地',
+                          '关闭时使用 Google Cloud TTS 并自动缓存本地',
                           style: TextStyle(fontSize: 11, color: p.textMuted),
                         ),
                       ],
