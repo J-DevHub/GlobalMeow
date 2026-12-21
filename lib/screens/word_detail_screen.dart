@@ -311,46 +311,81 @@ class WordDetailScreen extends StatelessWidget {
                       ...word.relatedWords.map(
                         (r) => Padding(
                           padding: const EdgeInsets.only(bottom: 10),
-                          child: InkWell(
+                          child: Material(
+                            color: p.surfaceAlt,
                             borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => DictionarySearchScreen(initialQuery: r.term),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+                              onTap: () async {
+                                final navigator = Navigator.of(context);
+                                final target = await state.database.getWordByHeadword(r.term);
+                                if (!context.mounted) return;
+                                if (target != null) {
+                                  navigator.push(
+                                    MaterialPageRoute(
+                                      builder: (_) => WordDetailScreen(word: target),
+                                    ),
+                                  );
+                                } else {
+                                  navigator.push(
+                                    MaterialPageRoute(
+                                      builder: (_) => DictionarySearchScreen(initialQuery: r.term),
+                                    ),
+                                  );
+                                }
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                                child: Row(
+                                  children: [
+                                    LCBadge(
+                                      text: r.relationLabel,
+                                      color: _relationColor(r.relationType, p),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            r.term,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: p.text,
+                                            ),
+                                          ),
+                                          if (r.noteZh.isNotEmpty) ...[
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              r.noteZh,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 12.5,
+                                                color: p.textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    LCIconButton(
+                                      icon: Icons.volume_up_rounded,
+                                      size: 32,
+                                      onPressed: () => state.audio.speak(r.term),
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 18,
+                                      color: p.textMuted,
+                                    ),
+                                  ],
                                 ),
-                              );
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  LCBadge(
-                                    text: r.relationLabel,
-                                    color: _relationColor(r.relationType, p),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Text(
-                                    r.term,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: p.text,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      r.noteZh,
-                                      style: TextStyle(fontSize: 13, color: p.textSecondary),
-                                    ),
-                                  ),
-                                  Icon(
-                                    Icons.chevron_right_rounded,
-                                    size: 18,
-                                    color: p.textMuted,
-                                  ),
-                                ],
                               ),
                             ),
                           ),

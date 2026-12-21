@@ -4,6 +4,8 @@ import '../design_system/design_system.dart';
 import '../domain/fsrs.dart';
 import '../domain/models.dart';
 import '../state/app_state.dart';
+import 'dictionary_search_screen.dart';
+import 'word_detail_screen.dart';
 
 class StudyScreen extends StatefulWidget {
   final String wordbookId;
@@ -27,6 +29,7 @@ class _StudyScreenState extends State<StudyScreen> {
   bool _isFlipped = false;
   bool _loading = true;
   int _sessionCompleted = 0;
+  bool _persistingSession = true;
 
   @override
   void initState() {
@@ -37,7 +40,8 @@ class _StudyScreenState extends State<StudyScreen> {
   Future<void> _loadQueue({bool ignoreDailyLimit = false}) async {
     setState(() => _loading = true);
     final state = context.read<AppState>();
-    final items = await state.buildQueue(
+    _persistingSession = !widget.shuffle && !ignoreDailyLimit;
+    final items = await state.buildOrResumeQueue(
       bookId: widget.wordbookId,
       shuffle: widget.shuffle,
       ignoreDailyLimit: ignoreDailyLimit,
@@ -62,18 +66,24 @@ class _StudyScreenState extends State<StudyScreen> {
     await state.submitReview(current, rating);
 
     if (!mounted) return;
+    final nextQueue = rating == FsrsRating.again ? [..._queue, current] : _queue;
+    final nextIndex = _index + 1;
     setState(() {
       _sessionCompleted += 1;
-      if (rating == FsrsRating.again) {
-        // Re-queue forgotten word near the end of this session for reinforcement
-        _queue = [..._queue, current];
-      }
-      _index += 1;
+      _queue = nextQueue;
+      _index = nextIndex;
       _isFlipped = false;
     });
 
-    if (_index < _queue.length && state.autoPlayAudio) {
-      state.audio.speak(_queue[_index].headword);
+    if (_persistingSession) {
+      final remainingIds = nextIndex < nextQueue.length
+          ? nextQueue.sublist(nextIndex).map((w) => w.id).toList()
+          : const <String>[];
+      await state.saveSessionQueue(widget.wordbookId, remainingIds);
+    }
+
+    if (nextIndex < nextQueue.length && state.autoPlayAudio) {
+      state.audio.speak(nextQueue[nextIndex].headword);
     }
   }
 
@@ -392,7 +402,9 @@ class _StudyScreenState extends State<StudyScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '$phonetic  ·  ${word.partOfSpeech}',
+                        word.partOfSpeech.isNotEmpty
+                            ? '$phonetic  ·  ${word.partOfSpeech}'
+                            : phonetic,
                         style: TextStyle(fontSize: 13, color: p.textMuted),
                       ),
                     ],
@@ -501,30 +513,80 @@ class _StudyScreenState extends State<StudyScreen> {
               ...word.relatedWords.map(
                 (r) => Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      LCBadge(
-                        text: r.relationLabel,
-                        color: _relationColor(r.relationType, p),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        r.term,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: p.text,
+                  child: Material(
+                    color: p.surfaceAlt,
+                    borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+                      onTap: () async {
+                        final navigator = Navigator.of(context);
+                        final target = await state.database.getWordByHeadword(r.term);
+                        if (!mounted) return;
+                        if (target != null) {
+                          navigator.push(
+                            MaterialPageRoute(
+                              builder: (_) => WordDetailScreen(word: target),
+                            ),
+                          );
+                        } else {
+                          navigator.push(
+                            MaterialPageRoute(
+                              builder: (_) => DictionarySearchScreen(initialQuery: r.term),
+                            ),
+                          );
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+                        child: Row(
+                          children: [
+                            LCBadge(
+                              text: r.relationLabel,
+                              color: _relationColor(r.relationType, p),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    r.term,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: p.text,
+                                    ),
+                                  ),
+                                  if (r.noteZh.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      r.noteZh,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 11.5, color: p.textSecondary),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            LCIconButton(
+                              icon: Icons.volume_up_rounded,
+                              size: 30,
+                              onPressed: () => state.audio.speak(r.term),
+                            ),
+                            const SizedBox(width: 2),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: p.textMuted,
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          r.noteZh,
-                          style: TextStyle(fontSize: 12, color: p.textSecondary),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

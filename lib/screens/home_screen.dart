@@ -238,7 +238,9 @@ class HomeScreen extends StatelessWidget {
                       Expanded(
                         flex: 1,
                         child: LCButton(
-                          label: '开始学习',
+                          label: (doneTotal > 0 && (doneTotal < targetTotal || state.hasPendingSession))
+                              ? '继续学习'
+                              : '开始学习',
                           icon: Icons.play_arrow_rounded,
                           expanded: true,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -247,7 +249,7 @@ class HomeScreen extends StatelessWidget {
                               MaterialPageRoute(
                                 builder: (_) => StudyScreen(
                                   wordbookId: state.activeBookId,
-                                  wordbookTitle: activeBook?.title ?? '全部随机混合',
+                                  wordbookTitle: activeBook?.title ?? '自定义融合词书',
                                 ),
                               ),
                             );

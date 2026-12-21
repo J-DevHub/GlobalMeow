@@ -325,7 +325,6 @@ class GlobalMeowDatabase {
     final hasCustomMix = isAll && mixBookIds.isNotEmpty;
     final mixPlaceholders = List.filled(mixBookIds.length, '?').join(',');
     final orderDue = shuffle || isAll ? 'RANDOM()' : 'c.due_at ASC';
-    final orderNew = shuffle || isAll ? 'RANDOM()' : 'ww.sort_order ASC';
 
     final dueRows = remainingReview <= 0
         ? <Map<String, Object?>>[]
@@ -355,6 +354,27 @@ class GlobalMeowDatabase {
                     LIMIT ?
                   ''', [wordbookId, nowMs, remainingReview]);
 
+    const richnessScore = '''
+      (
+        CASE WHEN EXISTS (SELECT 1 FROM dict.examples e WHERE e.word_id = w.id) THEN 4 ELSE 0 END +
+        CASE WHEN w.definition_en IS NOT NULL AND TRIM(w.definition_en) != '' THEN 2 ELSE 0 END +
+        CASE WHEN w.part_of_speech IS NOT NULL AND TRIM(w.part_of_speech) != '' THEN 1 ELSE 0 END +
+        CASE WHEN EXISTS (SELECT 1 FROM dict.related_words r WHERE r.word_id = w.id) THEN 1 ELSE 0 END
+      )
+    ''';
+    const freqBucket = '''
+      CASE
+        WHEN w.frequency_rank > 0 AND w.frequency_rank <= 5000 THEN 0
+        WHEN w.frequency_rank > 0 AND w.frequency_rank <= 15000 THEN 1
+        WHEN w.frequency_rank > 0 THEN 2
+        ELSE 3
+      END
+    ''';
+    const orderNewRandom = '$richnessScore DESC, $freqBucket ASC, RANDOM()';
+    final orderNew = shuffle || isAll
+        ? orderNewRandom
+        : '$richnessScore DESC, $freqBucket ASC, CASE WHEN w.frequency_rank > 0 THEN w.frequency_rank ELSE 999999 END ASC, ww.sort_order ASC';
+
     final newRows = remainingNew <= 0
         ? <Map<String, Object?>>[]
         : hasCustomMix
@@ -363,7 +383,7 @@ class GlobalMeowDatabase {
                 INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
                 LEFT JOIN main.fsrs_cards c ON c.word_id = w.id
                 WHERE ww.wordbook_id IN ($mixPlaceholders) AND c.word_id IS NULL
-                ORDER BY RANDOM()
+                ORDER BY $orderNewRandom
                 LIMIT ?
               ''', [...mixBookIds, remainingNew])
             : isAll
@@ -371,7 +391,7 @@ class GlobalMeowDatabase {
                     SELECT w.* FROM dict.words w
                     LEFT JOIN main.fsrs_cards c ON c.word_id = w.id
                     WHERE c.word_id IS NULL
-                    ORDER BY RANDOM()
+                    ORDER BY $orderNewRandom
                     LIMIT ?
                   ''', [remainingNew])
                 : await database.rawQuery('''
@@ -384,6 +404,35 @@ class GlobalMeowDatabase {
                   ''', [wordbookId, remainingNew]);
 
     return _hydrateWords(database, [...dueRows, ...newRows]);
+  }
+
+  /// Hydrates the given word IDs while preserving their exact order (used to resume a daily session).
+  Future<List<WordEntry>> getWordsByIds(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final database = await db;
+    final uniqueIds = ids.toSet().toList();
+    final placeholders = List.filled(uniqueIds.length, '?').join(',');
+    final rows = await database.rawQuery(
+      'SELECT * FROM dict.words WHERE id IN ($placeholders)',
+      uniqueIds,
+    );
+    final hydrated = await _hydrateWords(database, rows);
+    final byId = {for (final w in hydrated) w.id: w};
+    return [for (final id in ids) if (byId.containsKey(id)) byId[id]!];
+  }
+
+  /// Looks up a single word by exact headword (case-insensitive) for related-word preview navigation.
+  Future<WordEntry?> getWordByHeadword(String headword) async {
+    final clean = headword.trim();
+    if (clean.isEmpty) return null;
+    final database = await db;
+    final rows = await database.rawQuery(
+      'SELECT * FROM dict.words WHERE LOWER(headword) = LOWER(?) LIMIT 1',
+      [clean],
+    );
+    if (rows.isEmpty) return null;
+    final hydrated = await _hydrateWords(database, rows);
+    return hydrated.isEmpty ? null : hydrated.first;
   }
 
   Future<List<WordEntry>> getWordsByBook(

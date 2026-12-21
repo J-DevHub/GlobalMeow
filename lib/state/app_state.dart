@@ -106,6 +106,7 @@ class AppState extends ChangeNotifier {
       googleVoice: _googleVoice,
       proxyUrl: _proxyUrl,
     );
+    await _loadSavedSessionFromPrefs();
     await refresh();
     _ready = true;
     notifyListeners();
@@ -127,6 +128,7 @@ class AppState extends ChangeNotifier {
         : cleaned;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('mix_book_ids', _mixBookIds);
+    await clearSavedSession();
     await refresh();
   }
 
@@ -160,8 +162,79 @@ class AppState extends ChangeNotifier {
     await prefs.setInt('daily_new_goal', _dailyNewGoal);
     await prefs.setInt('daily_review_cap', _dailyReviewCap);
     _summary = await database.getSummary(dailyGoal: _dailyNewGoal);
+    await _reconcileSessionWithGoals();
     await LauncherIconService.syncGoldIcon(hasStreakMedal);
     notifyListeners();
+  }
+
+  Future<void> _reconcileSessionWithGoals() async {
+    await _loadSavedSessionFromPrefs();
+    final today = _todaySessionDate();
+    final activeKey = _sessionBookKey(_activeBookId);
+    if (_savedSessionDate != today ||
+        _savedSessionBookKey != activeKey ||
+        _savedSessionIds.isEmpty) {
+      return;
+    }
+
+    final summary = _summary ?? await database.getSummary(dailyGoal: _dailyNewGoal);
+    final targetNewRemaining =
+        (_dailyNewGoal - summary.today.newCount).clamp(0, _dailyNewGoal);
+    final targetReviewRemaining =
+        (_dailyReviewCap - summary.today.reviewCount).clamp(0, _dailyReviewCap);
+
+    final currentWords = await database.getWordsByIds(_savedSessionIds);
+    final keptReviews = <WordEntry>[];
+    final keptNews = <WordEntry>[];
+    for (final w in currentWords) {
+      if (w.card != null) {
+        if (keptReviews.length < targetReviewRemaining) keptReviews.add(w);
+      } else {
+        if (keptNews.length < targetNewRemaining) keptNews.add(w);
+      }
+    }
+
+    final seenIds = <String>{
+      ...keptReviews.map((w) => w.id),
+      ...keptNews.map((w) => w.id),
+    };
+    final needMoreReviews = targetReviewRemaining - keptReviews.length;
+    final needMoreNews = targetNewRemaining - keptNews.length;
+
+    if (needMoreReviews > 0 || needMoreNews > 0) {
+      final candidates = await database.buildStudyQueue(
+        wordbookId: _activeBookId,
+        dailyNewLimit: _dailyNewGoal + _savedSessionIds.length,
+        dailyReviewLimit: _dailyReviewCap + _savedSessionIds.length,
+        mixBookIds: _mixBookIds,
+      );
+      for (final c in candidates) {
+        if (seenIds.contains(c.id)) continue;
+        if (c.card != null && keptReviews.length < targetReviewRemaining) {
+          keptReviews.add(c);
+          seenIds.add(c.id);
+        } else if (c.card == null && keptNews.length < targetNewRemaining) {
+          keptNews.add(c);
+          seenIds.add(c.id);
+        }
+        if (keptReviews.length >= targetReviewRemaining &&
+            keptNews.length >= targetNewRemaining) {
+          break;
+        }
+      }
+    }
+
+    // Preserve original relative order for kept words, appending newly added words at the end
+    final keptIdOrder = <String>[
+      for (final w in currentWords)
+        if (seenIds.contains(w.id)) w.id,
+    ];
+    final keptSet = keptIdOrder.toSet();
+    final appendedIds = <String>[
+      for (final w in [...keptReviews, ...keptNews])
+        if (!keptSet.contains(w.id)) w.id,
+    ];
+    await saveSessionQueue(_activeBookId, [...keptIdOrder, ...appendedIds]);
   }
 
   Future<void> setAutoPlayAudio(bool value) async {
@@ -248,6 +321,95 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  String _sessionBookKey(String wordbookId) {
+    if (wordbookId == GlobalMeowDatabase.allMixBookId && _mixBookIds.isNotEmpty) {
+      final sorted = [..._mixBookIds]..sort();
+      return '$wordbookId:${sorted.join(',')}';
+    }
+    return wordbookId;
+  }
+
+  String _todaySessionDate() => GlobalMeowDatabase.todayKey(DateTime.now());
+
+  List<String> _savedSessionIds = const [];
+  String _savedSessionDate = '';
+  String _savedSessionBookKey = '';
+
+  bool get hasPendingSession {
+    final activeKey = _sessionBookKey(_activeBookId);
+    return _savedSessionDate == _todaySessionDate() &&
+        _savedSessionBookKey == activeKey &&
+        _savedSessionIds.isNotEmpty;
+  }
+
+  Future<void> _loadSavedSessionFromPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    _savedSessionDate = prefs.getString('active_session_date') ?? '';
+    _savedSessionBookKey = prefs.getString('active_session_book_key') ?? '';
+    _savedSessionIds = prefs.getStringList('active_session_queue_ids') ?? const [];
+  }
+
+  Future<void> saveSessionQueue(String wordbookId, List<String> wordIds) async {
+    final today = _todaySessionDate();
+    final key = _sessionBookKey(wordbookId);
+    _savedSessionDate = today;
+    _savedSessionBookKey = key;
+    _savedSessionIds = List<String>.from(wordIds);
+    final prefs = await SharedPreferences.getInstance();
+    if (wordIds.isEmpty) {
+      await prefs.remove('active_session_date');
+      await prefs.remove('active_session_book_key');
+      await prefs.remove('active_session_queue_ids');
+    } else {
+      await prefs.setString('active_session_date', today);
+      await prefs.setString('active_session_book_key', key);
+      await prefs.setStringList('active_session_queue_ids', _savedSessionIds);
+    }
+  }
+
+  Future<void> clearSavedSession() async {
+    _savedSessionDate = '';
+    _savedSessionBookKey = '';
+    _savedSessionIds = const [];
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('active_session_date');
+    await prefs.remove('active_session_book_key');
+    await prefs.remove('active_session_queue_ids');
+  }
+
+  Future<List<WordEntry>> buildOrResumeQueue({
+    required String bookId,
+    bool shuffle = false,
+    bool ignoreDailyLimit = false,
+    int extraBatchSize = 10,
+  }) async {
+    // Extra batch ("再来一组") or explicit shuffle always generates a fresh queue
+    if (shuffle || ignoreDailyLimit) {
+      return buildQueue(
+        bookId: bookId,
+        shuffle: shuffle,
+        ignoreDailyLimit: ignoreDailyLimit,
+        extraBatchSize: extraBatchSize,
+      );
+    }
+
+    await _loadSavedSessionFromPrefs();
+    final today = _todaySessionDate();
+    final key = _sessionBookKey(bookId);
+    if (_savedSessionDate == today &&
+        _savedSessionBookKey == key &&
+        _savedSessionIds.isNotEmpty) {
+      final resumed = await database.getWordsByIds(_savedSessionIds);
+      if (resumed.isNotEmpty) {
+        return resumed;
+      }
+    }
+
+    final fresh = await buildQueue(bookId: bookId);
+    await saveSessionQueue(bookId, fresh.map((w) => w.id).toList());
+    return fresh;
+  }
+
   Future<FsrsCard> submitReview(WordEntry word, FsrsRating rating) async {
     final card = await database.recordReview(
       word: word,
@@ -260,6 +422,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> resetAllProgress() async {
     await database.resetProgress();
+    await clearSavedSession();
     await refresh();
   }
 }

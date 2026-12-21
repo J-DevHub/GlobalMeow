@@ -138,10 +138,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 class _SettingsSubPageScaffold extends StatelessWidget {
   final String title;
   final List<Widget> children;
+  final List<Widget>? actions;
 
   const _SettingsSubPageScaffold({
     required this.title,
     required this.children,
+    this.actions,
   });
 
   @override
@@ -163,6 +165,7 @@ class _SettingsSubPageScaffold extends StatelessWidget {
           title,
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.text),
         ),
+        actions: actions,
       ),
       body: SafeArea(
         child: LCConstrainedBody(
@@ -177,16 +180,75 @@ class _SettingsSubPageScaffold extends StatelessWidget {
   }
 }
 
-class _GoalSettingsPage extends StatelessWidget {
+class _GoalSettingsPage extends StatefulWidget {
   const _GoalSettingsPage();
+
+  @override
+  State<_GoalSettingsPage> createState() => _GoalSettingsPageState();
+}
+
+class _GoalSettingsPageState extends State<_GoalSettingsPage> {
+  late int _dailyNew;
+  late int _dailyReviewCap;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final state = context.read<AppState>();
+    _dailyNew = state.dailyNewGoal;
+    _dailyReviewCap = state.dailyReviewCap;
+  }
+
+  Future<void> _save(AppState state) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
+    await state.setGoals(
+      dailyNew: _dailyNew,
+      dailyReviewCap: _dailyReviewCap,
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('已保存学习目标，当日学习清单已同步')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = GlobalMeowPalette.of(context);
     final state = context.watch<AppState>();
+    final hasChanges =
+        _dailyNew != state.dailyNewGoal || _dailyReviewCap != state.dailyReviewCap;
 
     return _SettingsSubPageScaffold(
       title: '学习目标',
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 14),
+          child: Center(
+            child: TextButton(
+              onPressed: (!hasChanges || _saving) ? null : () => _save(state),
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                backgroundColor: hasChanges ? p.primary : p.surfaceAlt,
+                disabledForegroundColor: p.textMuted,
+                disabledBackgroundColor: p.surfaceAlt,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                minimumSize: const Size(56, 34),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
+                ),
+              ),
+              child: Text(
+                _saving ? '保存中' : '保存',
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ),
+      ],
       children: [
         LCCard(
           padding: const EdgeInsets.all(18),
@@ -200,19 +262,16 @@ class _GoalSettingsPage extends StatelessWidget {
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.text),
                   ),
                   const Spacer(),
-                  LCBadge(text: '${state.dailyNewGoal} 词', color: p.primary),
+                  LCBadge(text: '$_dailyNew 词', color: p.primary),
                 ],
               ),
               Slider(
-                value: state.dailyNewGoal.toDouble(),
+                value: _dailyNew.toDouble(),
                 min: 5,
                 max: 100,
                 divisions: 19,
                 activeColor: p.primary,
-                onChanged: (v) => state.setGoals(
-                  dailyNew: v.round(),
-                  dailyReviewCap: state.dailyReviewCap,
-                ),
+                onChanged: (v) => setState(() => _dailyNew = v.round()),
               ),
               const SizedBox(height: 12),
               Row(
@@ -222,19 +281,16 @@ class _GoalSettingsPage extends StatelessWidget {
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.text),
                   ),
                   const Spacer(),
-                  LCBadge(text: '${state.dailyReviewCap} 词', color: GlobalMeowColors.hard),
+                  LCBadge(text: '$_dailyReviewCap 词', color: GlobalMeowColors.hard),
                 ],
               ),
               Slider(
-                value: state.dailyReviewCap.toDouble(),
+                value: _dailyReviewCap.toDouble(),
                 min: 10,
                 max: 200,
                 divisions: 19,
                 activeColor: GlobalMeowColors.hard,
-                onChanged: (v) => state.setGoals(
-                  dailyNew: state.dailyNewGoal,
-                  dailyReviewCap: v.round(),
-                ),
+                onChanged: (v) => setState(() => _dailyReviewCap = v.round()),
               ),
             ],
           ),
@@ -243,7 +299,7 @@ class _GoalSettingsPage extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Text(
-            '每日达标（新学与复习总量 ≥ 每日新学目标）后会计入连续打卡。连续达标 21 天即可点亮金色传说歪果喵图标与桌面图标，一旦中断立即恢复普通版。',
+            '拖动滑块后点击右上角「保存」生效，并会同步调整当日学习清单。每日达标（新学与复习总量 ≥ 每日新学目标）后会计入连续打卡，连续达标 21 天即可点亮金色传说歪果喵图标与桌面图标，一旦中断立即恢复普通版。',
             style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.5),
           ),
         ),
