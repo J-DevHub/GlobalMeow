@@ -48,7 +48,7 @@ class _WordbooksScreenState extends State<WordbooksScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '涵盖考试、科技、商业、金融与全球留学，支持全部随机混合',
+                        '涵盖口语、俚语、医法、计算机、机械、金融及考纲，10 万精选词库',
                         style: TextStyle(fontSize: 13, color: p.textMuted),
                       ),
                       const SizedBox(height: 14),
@@ -63,15 +63,15 @@ class _WordbooksScreenState extends State<WordbooksScreen> {
                             ),
                             const SizedBox(width: 8),
                             LCChip(
-                              label: '考试必背',
-                              selected: _category == 'exam',
-                              onTap: () => setState(() => _category = 'exam'),
+                              label: '垂直与口语',
+                              selected: _category == 'domain',
+                              onTap: () => setState(() => _category = 'domain'),
                             ),
                             const SizedBox(width: 8),
                             LCChip(
-                              label: '科技 · 商业 · 金融',
-                              selected: _category == 'domain',
-                              onTap: () => setState(() => _category = 'domain'),
+                              label: '考试必背',
+                              selected: _category == 'exam',
+                              onTap: () => setState(() => _category = 'exam'),
                             ),
                             const SizedBox(width: 8),
                             LCChip(

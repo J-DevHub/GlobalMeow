@@ -2,107 +2,62 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import '../domain/fsrs.dart';
 import '../domain/models.dart';
 
 class GlobalMeowDatabase {
-  static const String _dbName = 'globalmeow.db';
-  static const int _dbVersion = 2;
+  static const String _userDbName = 'globalmeow.db';
+  static const String _dictDbName = 'dict_en.db';
+  static const int _userDbVersion = 1;
+  static const int _dictBundleVersion = 4; // Bump whenever assets/data/dict_en.db.gz updates
   static const String allMixBookId = 'allmix';
 
   Database? _db;
 
   Future<Database> get db async {
     if (_db != null) return _db!;
-    final dbPath = await getDatabasesPath();
-    final fullPath = p.join(dbPath, _dbName);
+    final dbDir = await getDatabasesPath();
+    final userPath = p.join(dbDir, _userDbName);
+    final dictPath = p.join(dbDir, _dictDbName);
+
+    // 1. Extract pre-built 100k-word SQLite dictionary DB if missing or outdated.
+    final prefs = await SharedPreferences.getInstance();
+    final installedDictVer = prefs.getInt('dict_bundle_version') ?? 0;
+    final dictFile = File(dictPath);
+    if (!dictFile.existsSync() || installedDictVer < _dictBundleVersion) {
+      await Directory(dbDir).create(recursive: true);
+      final gzData = await rootBundle.load('assets/data/dict_en.db.gz');
+      final rawBytes = gzip.decode(gzData.buffer.asUint8List());
+      final tmpFile = File('$dictPath.tmp');
+      await tmpFile.writeAsBytes(rawBytes, flush: true);
+      if (dictFile.existsSync()) {
+        await dictFile.delete();
+      }
+      await tmpFile.rename(dictPath);
+      await prefs.setInt('dict_bundle_version', _dictBundleVersion);
+    }
+
+    // 2. Open user progress DB (never wiped during dictionary upgrades!) and attach dict.
     _db = await openDatabase(
-      fullPath,
-      version: _dbVersion,
-      onCreate: _onCreate,
-      onUpgrade: _onUpgrade,
+      userPath,
+      version: _userDbVersion,
+      onCreate: _onCreateUserDb,
     );
-    await _ensureSeedLoaded(_db!);
+    await _ensureUserTables(_db!);
+    final escapedDictPath = dictPath.replaceAll("'", "''");
+    await _db!.execute("ATTACH DATABASE '$escapedDictPath' AS dict");
     return _db!;
   }
 
-  Future<void> _onUpgrade(Database database, int oldVersion, int newVersion) async {
-    if (oldVersion < 2) {
-      // Refresh dictionary tables while preserving fsrs_cards, review_logs, and daily_stats.
-      await database.transaction((txn) async {
-        await txn.delete('wordbook_words');
-        await txn.delete('examples');
-        await txn.delete('related_words');
-        await txn.delete('words');
-        await txn.delete('wordbooks');
-      });
-    }
+  Future<void> _onCreateUserDb(Database database, int version) async {
+    await _ensureUserTables(database);
   }
 
-  Future<void> _onCreate(Database database, int version) async {
+  Future<void> _ensureUserTables(Database database) async {
     await database.execute('''
-      CREATE TABLE wordbooks (
-        id TEXT PRIMARY KEY,
-        lang_code TEXT NOT NULL DEFAULT 'en',
-        category TEXT NOT NULL,
-        title TEXT NOT NULL,
-        subtitle TEXT NOT NULL,
-        description TEXT NOT NULL,
-        cover_asset TEXT NOT NULL,
-        accent_hex TEXT NOT NULL,
-        level_tag TEXT NOT NULL,
-        word_count INTEGER NOT NULL DEFAULT 0,
-        sort_order INTEGER NOT NULL DEFAULT 0
-      )
-    ''');
-
-    await database.execute('''
-      CREATE TABLE words (
-        id TEXT PRIMARY KEY,
-        lang_code TEXT NOT NULL DEFAULT 'en',
-        content_type TEXT NOT NULL DEFAULT 'word',
-        headword TEXT NOT NULL,
-        phonetic_uk TEXT NOT NULL,
-        phonetic_us TEXT NOT NULL,
-        part_of_speech TEXT NOT NULL,
-        meaning_zh TEXT NOT NULL,
-        definition_en TEXT NOT NULL,
-        frequency_rank INTEGER NOT NULL DEFAULT 0
-      )
-    ''');
-
-    await database.execute('''
-      CREATE TABLE wordbook_words (
-        wordbook_id TEXT NOT NULL,
-        word_id TEXT NOT NULL,
-        sort_order INTEGER NOT NULL DEFAULT 0,
-        PRIMARY KEY (wordbook_id, word_id)
-      )
-    ''');
-
-    await database.execute('''
-      CREATE TABLE examples (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        word_id TEXT NOT NULL,
-        sentence TEXT NOT NULL,
-        translation_zh TEXT NOT NULL,
-        source_tag TEXT NOT NULL DEFAULT ''
-      )
-    ''');
-
-    await database.execute('''
-      CREATE TABLE related_words (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        word_id TEXT NOT NULL,
-        term TEXT NOT NULL,
-        relation_type TEXT NOT NULL,
-        note_zh TEXT NOT NULL
-      )
-    ''');
-
-    await database.execute('''
-      CREATE TABLE fsrs_cards (
+      CREATE TABLE IF NOT EXISTS fsrs_cards (
         word_id TEXT PRIMARY KEY,
         stability REAL NOT NULL DEFAULT 0,
         difficulty REAL NOT NULL DEFAULT 0,
@@ -117,7 +72,7 @@ class GlobalMeowDatabase {
     ''');
 
     await database.execute('''
-      CREATE TABLE review_logs (
+      CREATE TABLE IF NOT EXISTS review_logs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         word_id TEXT NOT NULL,
         rating INTEGER NOT NULL,
@@ -128,7 +83,7 @@ class GlobalMeowDatabase {
     ''');
 
     await database.execute('''
-      CREATE TABLE daily_stats (
+      CREATE TABLE IF NOT EXISTS daily_stats (
         date TEXT PRIMARY KEY,
         new_count INTEGER NOT NULL DEFAULT 0,
         review_count INTEGER NOT NULL DEFAULT 0,
@@ -137,101 +92,7 @@ class GlobalMeowDatabase {
       )
     ''');
 
-    await database.execute('CREATE INDEX idx_examples_word ON examples(word_id)');
-    await database.execute('CREATE INDEX idx_related_word ON related_words(word_id)');
-    await database.execute('CREATE INDEX idx_cards_due ON fsrs_cards(due_at)');
-  }
-
-  Future<void> _ensureSeedLoaded(Database database) async {
-    final wordCount = Sqflite.firstIntValue(
-          await database.rawQuery('SELECT COUNT(*) FROM words'),
-        ) ??
-        0;
-    if (wordCount >= 1000) return;
-
-    final gzData = await rootBundle.load('assets/data/wordbooks_en.json.gz');
-    final jsonBytes = gzip.decode(gzData.buffer.asUint8List());
-    final data = jsonDecode(utf8.decode(jsonBytes)) as Map<String, dynamic>;
-    final books = (data['wordbooks'] as List).cast<Map<String, dynamic>>();
-    final words = (data['words'] as List).cast<Map<String, dynamic>>();
-
-    await database.transaction((txn) async {
-      await txn.delete('wordbook_words');
-      await txn.delete('examples');
-      await txn.delete('related_words');
-      await txn.delete('words');
-      await txn.delete('wordbooks');
-
-      final batch = txn.batch();
-      for (final b in books) {
-        batch.insert(
-          'wordbooks',
-          {
-            'id': b['id'],
-            'lang_code': b['lang_code'] ?? 'en',
-            'category': b['category'] ?? 'exam',
-            'title': b['title'],
-            'subtitle': b['subtitle'] ?? '',
-            'description': b['description'] ?? '',
-            'cover_asset': b['cover_asset'] ?? 'assets/covers/allmix.jpg',
-            'accent_hex': b['accent_hex'] ?? '#5B6AF0',
-            'level_tag': b['level_tag'] ?? '',
-            'word_count': b['word_count'] ?? 0,
-            'sort_order': b['sort_order'] ?? 0,
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
-
-      for (var i = 0; i < words.length; i++) {
-        final w = words[i];
-        final wid = w['id'] as String;
-        batch.insert(
-          'words',
-          {
-            'id': wid,
-            'lang_code': w['lang_code'] ?? 'en',
-            'content_type': w['content_type'] ?? 'word',
-            'headword': w['headword'],
-            'phonetic_uk': w['phonetic_uk'] ?? '',
-            'phonetic_us': w['phonetic_us'] ?? '',
-            'part_of_speech': w['part_of_speech'] ?? '',
-            'meaning_zh': w['meaning_zh'] ?? '',
-            'definition_en': w['definition_en'] ?? '',
-            'frequency_rank': w['frequency_rank'] ?? 0,
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-
-        final bookIds = (w['books'] as List? ?? const []).cast<String>();
-        for (final bid in bookIds) {
-          batch.insert(
-            'wordbook_words',
-            {'wordbook_id': bid, 'word_id': wid, 'sort_order': i},
-            conflictAlgorithm: ConflictAlgorithm.ignore,
-          );
-        }
-
-        for (final ex in (w['examples'] as List? ?? const []).cast<Map<String, dynamic>>()) {
-          batch.insert('examples', {
-            'word_id': wid,
-            'sentence': ex['sentence'] ?? '',
-            'translation_zh': ex['translation_zh'] ?? '',
-            'source_tag': ex['source_tag'] ?? '',
-          });
-        }
-
-        for (final rel in (w['related'] as List? ?? const []).cast<Map<String, dynamic>>()) {
-          batch.insert('related_words', {
-            'word_id': wid,
-            'term': rel['term'] ?? '',
-            'relation_type': rel['relation_type'] ?? 'synonym',
-            'note_zh': rel['note_zh'] ?? '',
-          });
-        }
-      }
-      await batch.commit(noResult: true);
-    });
+    await database.execute('CREATE INDEX IF NOT EXISTS idx_cards_due ON fsrs_cards(due_at)');
   }
 
   static String todayKey([DateTime? dt]) {
@@ -246,30 +107,30 @@ class GlobalMeowDatabase {
     final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
     final rows = await database.rawQuery('''
       SELECT wb.*,
-        (SELECT COUNT(*) FROM wordbook_words ww WHERE ww.wordbook_id = wb.id) AS total_cnt,
-        (SELECT COUNT(*) FROM wordbook_words ww
-          INNER JOIN fsrs_cards c ON c.word_id = ww.word_id
+        wb.word_count AS total_cnt,
+        (SELECT COUNT(*) FROM dict.wordbook_words ww
+          INNER JOIN main.fsrs_cards c ON c.word_id = ww.word_id
           WHERE ww.wordbook_id = wb.id AND c.state = 'review' AND c.scheduled_days >= 7) AS mastered_cnt,
-        (SELECT COUNT(*) FROM wordbook_words ww
-          INNER JOIN fsrs_cards c ON c.word_id = ww.word_id
+        (SELECT COUNT(*) FROM dict.wordbook_words ww
+          INNER JOIN main.fsrs_cards c ON c.word_id = ww.word_id
           WHERE ww.wordbook_id = wb.id AND c.due_at <= ?) AS due_cnt
-      FROM wordbooks wb
+      FROM dict.wordbooks wb
       ORDER BY wb.sort_order ASC
     ''', [nowMs]);
 
     final totalUnique = Sqflite.firstIntValue(
-          await database.rawQuery('SELECT COUNT(*) FROM words'),
+          await database.rawQuery('SELECT COUNT(*) FROM dict.words'),
         ) ??
         0;
     final masteredUnique = Sqflite.firstIntValue(
           await database.rawQuery(
-            "SELECT COUNT(*) FROM fsrs_cards WHERE state = 'review' AND scheduled_days >= 7",
+            "SELECT COUNT(*) FROM main.fsrs_cards WHERE state = 'review' AND scheduled_days >= 7",
           ),
         ) ??
         0;
     final dueUnique = Sqflite.firstIntValue(
           await database.rawQuery(
-            'SELECT COUNT(*) FROM fsrs_cards WHERE due_at <= ?',
+            'SELECT COUNT(*) FROM main.fsrs_cards WHERE due_at <= ?',
             [nowMs],
           ),
         ) ??
@@ -281,8 +142,8 @@ class GlobalMeowDatabase {
         langCode: 'en',
         category: 'mix',
         title: '全部随机混合',
-        subtitle: '跨词书去重盲抽',
-        description: '从所有内置词书中自动去重并随机抽取，打破顺序记忆，全面巩固词汇。',
+        subtitle: '10 万词库跨分类盲抽',
+        description: '从全部垂直领域、口语、俚语及考纲词库中去重随机抽取，全面拓展真实词汇量。',
         coverAsset: 'assets/covers/allmix.jpg',
         accentHex: '#5B6AF0',
         levelTag: 'All',
@@ -324,15 +185,13 @@ class GlobalMeowDatabase {
     final ids = wordRows.map((e) => e['id'] as String).toList();
     final placeholders = List.filled(ids.length, '?').join(',');
 
-    final exRows = await database.query(
-      'examples',
-      where: 'word_id IN ($placeholders)',
-      whereArgs: ids,
+    final exRows = await database.rawQuery(
+      'SELECT * FROM dict.examples WHERE word_id IN ($placeholders)',
+      ids,
     );
-    final relRows = await database.query(
-      'related_words',
-      where: 'word_id IN ($placeholders)',
-      whereArgs: ids,
+    final relRows = await database.rawQuery(
+      'SELECT * FROM dict.related_words WHERE word_id IN ($placeholders)',
+      ids,
     );
     final cardRows = await database.query(
       'fsrs_cards',
@@ -427,16 +286,16 @@ class GlobalMeowDatabase {
         ? <Map<String, Object?>>[]
         : isAll
             ? await database.rawQuery('''
-                SELECT w.* FROM words w
-                INNER JOIN fsrs_cards c ON c.word_id = w.id
+                SELECT w.* FROM dict.words w
+                INNER JOIN main.fsrs_cards c ON c.word_id = w.id
                 WHERE c.due_at <= ?
                 ORDER BY $orderDue
                 LIMIT ?
               ''', [nowMs, remainingReview])
             : await database.rawQuery('''
-                SELECT w.* FROM words w
-                INNER JOIN wordbook_words ww ON ww.word_id = w.id
-                INNER JOIN fsrs_cards c ON c.word_id = w.id
+                SELECT w.* FROM dict.words w
+                INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
+                INNER JOIN main.fsrs_cards c ON c.word_id = w.id
                 WHERE ww.wordbook_id = ? AND c.due_at <= ?
                 ORDER BY $orderDue
                 LIMIT ?
@@ -446,23 +305,22 @@ class GlobalMeowDatabase {
         ? <Map<String, Object?>>[]
         : isAll
             ? await database.rawQuery('''
-                SELECT w.* FROM words w
-                LEFT JOIN fsrs_cards c ON c.word_id = w.id
+                SELECT w.* FROM dict.words w
+                LEFT JOIN main.fsrs_cards c ON c.word_id = w.id
                 WHERE c.word_id IS NULL
                 ORDER BY RANDOM()
                 LIMIT ?
               ''', [remainingNew])
             : await database.rawQuery('''
-                SELECT w.* FROM words w
-                INNER JOIN wordbook_words ww ON ww.word_id = w.id
-                LEFT JOIN fsrs_cards c ON c.word_id = w.id
+                SELECT w.* FROM dict.words w
+                INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
+                LEFT JOIN main.fsrs_cards c ON c.word_id = w.id
                 WHERE ww.wordbook_id = ? AND c.word_id IS NULL
                 ORDER BY $orderNew
                 LIMIT ?
               ''', [wordbookId, remainingNew]);
 
-    final combined = [...dueRows, ...newRows];
-    return _hydrateWords(database, combined);
+    return _hydrateWords(database, [...dueRows, ...newRows]);
   }
 
   Future<List<WordEntry>> getWordsByBook(
@@ -477,22 +335,22 @@ class GlobalMeowDatabase {
     final rows = isAll
         ? await database.rawQuery(
             query.trim().isEmpty
-                ? 'SELECT * FROM words ORDER BY headword ASC LIMIT ?'
-                : 'SELECT * FROM words WHERE headword LIKE ? OR meaning_zh LIKE ? ORDER BY headword ASC LIMIT ?',
+                ? 'SELECT * FROM dict.words ORDER BY headword ASC LIMIT ?'
+                : 'SELECT * FROM dict.words WHERE headword LIKE ? OR meaning_zh LIKE ? ORDER BY headword ASC LIMIT ?',
             query.trim().isEmpty ? [limit] : [q, q, limit],
           )
         : await database.rawQuery(
             query.trim().isEmpty
                 ? '''
-                  SELECT w.* FROM words w
-                  INNER JOIN wordbook_words ww ON ww.word_id = w.id
+                  SELECT w.* FROM dict.words w
+                  INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
                   WHERE ww.wordbook_id = ?
                   ORDER BY w.headword ASC
                   LIMIT ?
                 '''
                 : '''
-                  SELECT w.* FROM words w
-                  INNER JOIN wordbook_words ww ON ww.word_id = w.id
+                  SELECT w.* FROM dict.words w
+                  INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
                   WHERE ww.wordbook_id = ? AND (w.headword LIKE ? OR w.meaning_zh LIKE ?)
                   ORDER BY w.headword ASC
                   LIMIT ?
@@ -594,22 +452,22 @@ class GlobalMeowDatabase {
     final database = await db;
     final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
     final total = Sqflite.firstIntValue(
-          await database.rawQuery('SELECT COUNT(*) FROM words'),
+          await database.rawQuery('SELECT COUNT(*) FROM dict.words'),
         ) ??
         0;
     final learned = Sqflite.firstIntValue(
-          await database.rawQuery('SELECT COUNT(*) FROM fsrs_cards'),
+          await database.rawQuery('SELECT COUNT(*) FROM main.fsrs_cards'),
         ) ??
         0;
     final mastered = Sqflite.firstIntValue(
           await database.rawQuery(
-            "SELECT COUNT(*) FROM fsrs_cards WHERE state = 'review' AND scheduled_days >= 7",
+            "SELECT COUNT(*) FROM main.fsrs_cards WHERE state = 'review' AND scheduled_days >= 7",
           ),
         ) ??
         0;
     final due = Sqflite.firstIntValue(
           await database.rawQuery(
-            'SELECT COUNT(*) FROM fsrs_cards WHERE due_at <= ?',
+            'SELECT COUNT(*) FROM main.fsrs_cards WHERE due_at <= ?',
             [nowMs],
           ),
         ) ??
@@ -647,7 +505,7 @@ class GlobalMeowDatabase {
           continue;
         }
       }
-      if (i == 0) continue; // don't break streak if today hasn't started yet
+      if (i == 0) continue;
       break;
     }
 

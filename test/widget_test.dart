@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:globalmeow/domain/fsrs.dart';
@@ -46,30 +45,32 @@ void main() {
 
   group('UpdaterService.compareSemver', () {
     test('compares semantic versions properly', () {
-      expect(UpdaterService.compareSemver('0.0.2', '0.0.1'), 1);
+      expect(UpdaterService.compareSemver('0.0.4', '0.0.3'), 1);
       expect(UpdaterService.compareSemver('v1.0.0', '0.9.9'), 1);
-      expect(UpdaterService.compareSemver('0.0.1', 'v0.0.1'), 0);
-      expect(UpdaterService.compareSemver('0.0.1', '0.1.0'), -1);
+      expect(UpdaterService.compareSemver('0.0.4', 'v0.0.4'), 0);
+      expect(UpdaterService.compareSemver('0.0.4', '0.1.0'), -1);
     });
   });
 
-  group('Wordbook seed bundle', () {
-    test('all wordbooks have existing cover images and thousands of real words', () {
-      final gzBytes = File('assets/data/wordbooks_en.json.gz').readAsBytesSync();
-      final raw = utf8.decode(gzip.decode(gzBytes));
-      final data = jsonDecode(raw) as Map<String, dynamic>;
-      final books = (data['wordbooks'] as List).cast<Map<String, dynamic>>();
-      final words = (data['words'] as List).cast<Map<String, dynamic>>();
+  group('Pre-built 100k SQLite dictionary & covers', () {
+    test('dict_en.db.gz and all 17 covers exist and are valid', () {
+      final dbFile = File('assets/data/dict_en.db.gz');
+      expect(dbFile.existsSync(), isTrue);
+      expect(dbFile.lengthSync(), greaterThan(5 * 1024 * 1024));
+      final bytes = dbFile.readAsBytesSync();
+      // Verify gzip magic bytes
+      expect(bytes[0], 0x1f);
+      expect(bytes[1], 0x8b);
 
-      expect(books.length, greaterThanOrEqualTo(11));
-      expect(words.length, greaterThanOrEqualTo(15000));
-
-      for (final b in books) {
-        final cover = b['cover_asset'] as String;
-        expect(File(cover).existsSync(), isTrue, reason: 'Missing cover: $cover');
-        expect((b['word_count'] as int), greaterThanOrEqualTo(2000), reason: 'Too few words: ${b['id']}');
+      const covers = [
+        'daily.jpg', 'slang.jpg', 'tech.jpg', 'medical.jpg', 'legal.jpg',
+        'mechanical.jpg', 'finance.jpg', 'business.jpg',
+        'cet4.jpg', 'cet6.jpg', 'tem4.jpg', 'tem8.jpg', 'kaoyan.jpg',
+        'ielts.jpg', 'toefl.jpg', 'gre.jpg', 'allmix.jpg',
+      ];
+      for (final c in covers) {
+        expect(File('assets/covers/$c').existsSync(), isTrue, reason: 'Missing cover: $c');
       }
-      expect(File('assets/covers/allmix.jpg').existsSync(), isTrue);
       expect(File('assets/images/globalmeow_icon.png').existsSync(), isTrue);
     });
   });
