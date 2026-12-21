@@ -7,7 +7,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../domain/models.dart';
-import 'edge_tts_service.dart';
+import 'azure_tts_service.dart';
 
 class AudioCacheStats {
   final int fileCount;
@@ -19,6 +19,7 @@ class AudioCacheStats {
   });
 
   String get formattedSize {
+    if (totalBytes <= 0) return '0 B';
     if (totalBytes < 1024) return '$totalBytes B';
     if (totalBytes < 1024 * 1024) {
       return '${(totalBytes / 1024).toStringAsFixed(1)} KB';
@@ -27,9 +28,10 @@ class AudioCacheStats {
   }
 }
 
-/// Unified multi-accent audio engine:
-/// 1) Primary: Microsoft Edge Neural TTS MP3 cached on disk and played via AudioPlayer (loud, crisp, real accents).
-/// 2) Fallback: Offline system flutter_tts forced to STREAM_MUSIC media channel at volume 1.0.
+/// Multi-accent audio engine backed by official Microsoft Azure Speech REST API:
+/// 1) Local MP3 cache first (instant replay, full STREAM_MUSIC media volume).
+/// 2) Azure Neural Speech synthesis (genuine distinct voices, free F0 = 500k chars/month).
+/// 3) Prompts user clearly to configure Azure Key when missing (unless offline-only mode is enabled).
 class AudioService {
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _player = AudioPlayer();
@@ -41,20 +43,36 @@ class AudioService {
   double _speechRate = 0.48;
   String _currentAccentId = AccentOption.defaultAccentId;
   bool _preferOfflineTts = false;
+  String _azureKey = '';
+  String _azureRegion = AzureRegionOption.defaultRegion;
   int _speakSeq = 0;
+  String _lastSource = '';
+
+  /// Optional UI callback wired at app root to surface missing-key / error notices globally.
+  void Function(String message)? onNotice;
 
   String get currentAccentId => _currentAccentId;
   double get speechRate => _speechRate;
   bool get preferOfflineTts => _preferOfflineTts;
+  String get azureKey => _azureKey;
+  String get azureRegion => _azureRegion;
+  String get lastSource => _lastSource;
+  bool get hasAzureKey => _azureKey.trim().isNotEmpty;
 
   Future<void> init({
     String? accentId,
     double? speechRate,
     bool? preferOfflineTts,
+    String? azureKey,
+    String? azureRegion,
   }) async {
     if (accentId != null) _currentAccentId = accentId;
     if (speechRate != null) _speechRate = speechRate;
     if (preferOfflineTts != null) _preferOfflineTts = preferOfflineTts;
+    if (azureKey != null) _azureKey = azureKey.trim();
+    if (azureRegion != null && azureRegion.trim().isNotEmpty) {
+      _azureRegion = azureRegion.trim();
+    }
 
     await _configurePlayer();
     await _initTts();
@@ -70,9 +88,9 @@ class AudioService {
           android: const AudioContextAndroid(
             isSpeakerphoneOn: false,
             stayAwake: false,
-            contentType: AndroidContentType.speech,
+            contentType: AndroidContentType.music,
             usageType: AndroidUsageType.media,
-            audioFocus: AndroidAudioFocus.gainTransientMayDuck,
+            audioFocus: AndroidAudioFocus.gain,
           ),
         ),
       );
@@ -112,6 +130,11 @@ class AudioService {
     _preferOfflineTts = value;
   }
 
+  void setAzureConfig({required String key, required String region}) {
+    _azureKey = key.trim();
+    _azureRegion = region.trim().isEmpty ? AzureRegionOption.defaultRegion : region.trim();
+  }
+
   Future<Directory> _cacheDir() async {
     final base = await getApplicationSupportDirectory();
     final dir = Directory(p.join(base.path, 'tts_cache'));
@@ -122,7 +145,7 @@ class AudioService {
   }
 
   String _cacheKey(String accentId, String text) {
-    final normalized = '$accentId|${text.trim().toLowerCase()}';
+    final normalized = 'azure|$accentId|${text.trim().toLowerCase()}';
     final digest = sha1.convert(utf8.encode(normalized)).toString();
     final safeAccent = accentId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
     return '${safeAccent}_$digest.mp3';
@@ -185,47 +208,82 @@ class AudioService {
     return null;
   }
 
-  Future<void> speak(String text, {String? accentId}) async {
+  Future<String> speak(String text, {String? accentId}) async {
     final content = text.trim();
-    if (content.isEmpty) return;
+    if (content.isEmpty) return '';
 
     final reqSeq = ++_speakSeq;
     final chosenAccent = accentId ?? _currentAccentId;
 
     await stop();
 
-    // 1. Primary: Edge Neural TTS MP3 + local disk cache (loud & distinct accents)
-    if (!_preferOfflineTts && !kIsWeb) {
+    // Offline-only mode explicitly selected by user
+    if (_preferOfflineTts) {
+      await _speakOfflineFallback(content, chosenAccent);
+      _lastSource = '离线系统语音';
+      return _lastSource;
+    }
+
+    // 1. Check local MP3 cache first (instant replay even without network)
+    if (!kIsWeb) {
       try {
         await _configurePlayer();
         final file = await _cacheFileFor(chosenAccent, content);
-        if (!file.existsSync() || (await file.length()) == 0) {
-          final bytes = await EdgeTtsService.synthesizeMp3(
-            text: content,
-            accentId: chosenAccent,
-            speechRate: _speechRate,
-          );
-          if (reqSeq != _speakSeq) return;
-          if (bytes != null && bytes.isNotEmpty) {
-            final tmp = File('${file.path}.tmp');
-            await tmp.writeAsBytes(bytes, flush: true);
-            await tmp.rename(file.path);
-          }
-        }
-        if (reqSeq != _speakSeq) return;
-        if (file.existsSync() && (await file.length()) > 0) {
+        if (file.existsSync() && (await file.length()) > 256) {
           await _player.setVolume(1.0);
-          await _player.setPlaybackRate((_speechRate / 0.48).clamp(0.7, 1.4));
+          await _player.setPlaybackRate((_speechRate / 0.48).clamp(0.75, 1.35));
           await _player.play(DeviceFileSource(file.path), volume: 1.0);
-          return;
+          _lastSource = '本地缓存秒播';
+          return _lastSource;
         }
+
+        // 2. Prompt clearly if Azure Key is not configured yet
+        if (!hasAzureKey) {
+          const msg = '请先在「设置 → 语音与口音」配置 Azure Speech Key';
+          onNotice?.call(msg);
+          _lastSource = '未配置 Azure Key';
+          return _lastSource;
+        }
+
+        // 3. Synthesize via official Azure Speech REST API
+        final res = await AzureTtsService.synthesizeMp3(
+          text: content,
+          accentId: chosenAccent,
+          speechRate: _speechRate,
+          apiKey: _azureKey,
+          region: _azureRegion,
+        );
+        if (reqSeq != _speakSeq) return _lastSource;
+
+        if (res.ok) {
+          final tmp = File('${file.path}.tmp');
+          await tmp.writeAsBytes(res.bytes!, flush: true);
+          await tmp.rename(file.path);
+          if (reqSeq != _speakSeq) return _lastSource;
+
+          await _player.setVolume(1.0);
+          await _player.setPlaybackRate(1.0); // Rate already applied in SSML
+          await _player.play(DeviceFileSource(file.path), volume: 1.0);
+          _lastSource = res.sourceLabel;
+          return _lastSource;
+        }
+
+        final errMsg = res.error ?? 'Azure 语音合成失败';
+        onNotice?.call(errMsg);
+        _lastSource = errMsg;
+        return _lastSource;
       } catch (e) {
-        debugPrint('Edge neural playback failed, falling back to offline TTS: $e');
+        debugPrint('Azure playback error: $e');
+        const msg = '语音播放失败，请检查网络或 Azure 配置';
+        onNotice?.call(msg);
+        _lastSource = msg;
+        return _lastSource;
       }
     }
 
-    if (reqSeq != _speakSeq) return;
     await _speakOfflineFallback(content, chosenAccent);
+    _lastSource = '离线系统语音';
+    return _lastSource;
   }
 
   Future<void> _speakOfflineFallback(String content, String accentId) async {
@@ -242,7 +300,6 @@ class AudioService {
       } else {
         await _tts.setLanguage(accent.locale);
       }
-      // Force max volume on every speak call (some OEM ROMs reset TTS volume silently).
       await _tts.setVolume(1.0);
       await _tts.setPitch(accent.pitch.clamp(0.75, 1.3));
       await _tts.setSpeechRate((_speechRate + accent.rateOffset).clamp(0.28, 0.75));

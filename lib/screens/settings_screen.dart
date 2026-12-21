@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../design_system/design_system.dart';
 import '../domain/models.dart';
+import '../services/azure_tts_service.dart';
 import '../services/updater_service.dart';
 import '../state/app_state.dart';
 
@@ -80,8 +81,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.record_voice_over_rounded,
                       iconColor: const Color(0xFF2E9C94),
                       title: '语音与口音',
-                      subtitle:
-                          '${state.activeAccent.flag} ${state.activeAccent.label} · ${(state.speechRate * 2).toStringAsFixed(1)}x',
+                      subtitle: !state.preferOfflineTts && !state.hasAzureKey
+                          ? '${state.activeAccent.flag} ${state.activeAccent.label} · 未配置 Azure Key'
+                          : '${state.activeAccent.flag} ${state.activeAccent.label} · ${(state.speechRate * 2).toStringAsFixed(1)}x',
                       onTap: () => _push(const _AudioSettingsPage()),
                     ),
                   ],
@@ -250,8 +252,142 @@ class _GoalSettingsPage extends StatelessWidget {
   }
 }
 
-class _AudioSettingsPage extends StatelessWidget {
+class _AudioSettingsPage extends StatefulWidget {
   const _AudioSettingsPage();
+
+  @override
+  State<_AudioSettingsPage> createState() => _AudioSettingsPageState();
+}
+
+class _AudioSettingsPageState extends State<_AudioSettingsPage> {
+  String _status = '';
+  bool _playing = false;
+  bool _obscureKey = true;
+  bool _savingAzure = false;
+  late final TextEditingController _keyController;
+  late String _region;
+
+  @override
+  void initState() {
+    super.initState();
+    final state = context.read<AppState>();
+    _keyController = TextEditingController(text: state.azureKey);
+    _region = state.azureRegion;
+  }
+
+  @override
+  void dispose() {
+    _keyController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveAzureConfig(AppState state) async {
+    if (_savingAzure) return;
+    setState(() => _savingAzure = true);
+    final messenger = ScaffoldMessenger.of(context);
+    await state.setAzureConfig(
+      key: _keyController.text,
+      region: _region,
+    );
+    if (!mounted) return;
+    setState(() => _savingAzure = false);
+    final configured = _keyController.text.trim().isNotEmpty;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(configured ? '已保存 Azure Speech 配置' : '已清空 Azure Speech Key'),
+      ),
+    );
+  }
+
+  void _showAzureTutorialDialog() {
+    final p = GlobalMeowPalette.of(context);
+    showLCDialog<void>(
+      context: context,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.menu_book_rounded, color: p.primary, size: 22),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '如何申请免费 Azure Speech Key',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: p.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '微软 Azure 语音服务提供免费 F0 套餐，每月包含 50 万字符高清神经网络语音额度，足够日常背单词使用，且支持多国口音。',
+              style: TextStyle(fontSize: 13, color: p.textSecondary, height: 1.5),
+            ),
+            const SizedBox(height: 14),
+            const _TutorialStep(
+              step: '1',
+              title: '注册/登录 Azure 账号',
+              detail: '打开 portal.azure.com 并登录微软账号。',
+            ),
+            const _TutorialStep(
+              step: '2',
+              title: '创建 Speech（语音）资源',
+              detail: '点击「创建资源」，搜索并选择 Speech（语音服务），点击「创建」。',
+            ),
+            const _TutorialStep(
+              step: '3',
+              title: '选择区域与免费套餐',
+              detail: '区域推荐选择 East Asia（eastasia，大陆访问延迟较低）；定价层务必选择 Free F0（免费层）。',
+            ),
+            const _TutorialStep(
+              step: '4',
+              title: '复制密钥与区域',
+              detail: '创建完成后进入该资源，点击左侧「密钥和终结点」（Keys and Endpoint），复制 KEY 1 与 Location/Region（如 eastasia），粘贴到下方并保存。',
+            ),
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: p.surfaceAlt,
+                borderRadius: BorderRadius.circular(GlobalMeowRadii.sm),
+              ),
+              child: Text(
+                '提示：密钥仅保存在你的本地设备中，不会上传到任何第三方服务器。',
+                style: TextStyle(fontSize: 11.5, color: p.textMuted, height: 1.4),
+              ),
+            ),
+            const SizedBox(height: 16),
+            LCButton(
+              label: '我知道了',
+              expanded: true,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _preview(AppState state) async {
+    if (_playing) return;
+    setState(() {
+      _playing = true;
+      _status = '正在准备音频...';
+    });
+    final src = await state.audio.speak('Consistent daily practice builds lasting fluency.');
+    if (!mounted) return;
+    setState(() {
+      _playing = false;
+      _status = src.isEmpty ? '' : '播放来源：$src';
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -261,6 +397,119 @@ class _AudioSettingsPage extends StatelessWidget {
     return _SettingsSubPageScaffold(
       title: '语音与口音',
       children: [
+        LCCard(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'Azure Speech 配置',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.text),
+                  ),
+                  const SizedBox(width: 8),
+                  LCBadge(
+                    text: state.hasAzureKey ? '已配置' : '未配置',
+                    color: state.hasAzureKey ? GlobalMeowColors.good : GlobalMeowColors.hard,
+                  ),
+                  const Spacer(),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _showAzureTutorialDialog,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.help_outline_rounded, size: 19, color: p.primary),
+                          const SizedBox(width: 3),
+                          Text(
+                            '申请教程',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: p.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text('API Key', style: TextStyle(fontSize: 13, color: p.textMuted)),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _keyController,
+                obscureText: _obscureKey,
+                autocorrect: false,
+                enableSuggestions: false,
+                style: TextStyle(fontSize: 14, color: p.text),
+                decoration: InputDecoration(
+                  hintText: '粘贴你的 Azure Speech Key',
+                  hintStyle: TextStyle(fontSize: 13, color: p.textMuted),
+                  filled: true,
+                  fillColor: p.surfaceAlt,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+                    borderSide: BorderSide(color: p.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+                    borderSide: BorderSide(color: p.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+                    borderSide: BorderSide(color: p.primary, width: 1.5),
+                  ),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscureKey ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                      size: 20,
+                      color: p.textMuted,
+                    ),
+                    onPressed: () => setState(() => _obscureKey = !_obscureKey),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text('服务区域（Region）', style: TextStyle(fontSize: 13, color: p.textMuted)),
+              const SizedBox(height: 6),
+              LCSelect<String>(
+                title: '选择 Azure 服务区域',
+                value: _region,
+                options: AzureRegionOption.all
+                    .map(
+                      (r) => LCSelectOption<String>(
+                        value: r.id,
+                        label: r.label,
+                        subtitle: r.subtitle,
+                        icon: Icons.public_rounded,
+                      ),
+                    )
+                    .toList(),
+                onChanged: (id) => setState(() => _region = id),
+              ),
+              const SizedBox(height: 14),
+              LCButton(
+                label: _savingAzure ? '保存中...' : '保存配置',
+                icon: Icons.check_rounded,
+                loading: _savingAzure,
+                expanded: true,
+                onPressed: () => _saveAzureConfig(state),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '密钥仅存储在本地设备，未配置时点击播放会提示配置；你也可以在下方开启离线系统语音。',
+                style: TextStyle(fontSize: 11.5, color: p.textMuted, height: 1.4),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
         LCCard(
           padding: const EdgeInsets.all(18),
           child: Column(
@@ -335,7 +584,7 @@ class _AudioSettingsPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '关闭时优先使用高清多口音并自动缓存',
+                          '关闭时使用 Azure 神经语音并自动缓存本地',
                           style: TextStyle(fontSize: 11, color: p.textMuted),
                         ),
                       ],
@@ -349,17 +598,93 @@ class _AudioSettingsPage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               LCButton(
-                label: '试听',
+                label: _playing ? '播放中...' : '试听',
                 icon: Icons.volume_up_rounded,
                 variant: LCButtonVariant.secondary,
+                loading: _playing,
                 expanded: true,
-                onPressed: () =>
-                    state.audio.speak('Consistent daily practice builds lasting fluency.'),
+                onPressed: () => _preview(state),
               ),
+              if (_status.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Center(
+                  child: Text(
+                    _status,
+                    style: TextStyle(fontSize: 12, color: p.textMuted),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _TutorialStep extends StatelessWidget {
+  final String step;
+  final String title;
+  final String detail;
+
+  const _TutorialStep({
+    required this.step,
+    required this.title,
+    required this.detail,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = GlobalMeowPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: p.primary.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              step,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: p.primary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: p.text,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  detail,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: p.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -574,8 +899,7 @@ class _AudioCacheTile extends StatefulWidget {
 }
 
 class _AudioCacheTileState extends State<_AudioCacheTile> {
-  String _subtitle = '正在统计缓存...';
-  bool _clearing = false;
+  String _subtitle = '查看占用大小并管理语音缓存';
 
   @override
   void initState() {
@@ -588,8 +912,54 @@ class _AudioCacheTileState extends State<_AudioCacheTile> {
     if (!mounted) return;
     setState(() {
       _subtitle = stats.fileCount == 0
-          ? '暂无本地语音缓存'
-          : '已缓存 ${stats.fileCount} 条 · ${stats.formattedSize}';
+          ? '0 B · 暂无语音缓存'
+          : '${stats.formattedSize} · 已缓存 ${stats.fileCount} 条';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsNavTile(
+      icon: Icons.cleaning_services_rounded,
+      iconColor: const Color(0xFF2E9C94),
+      title: '清理缓存',
+      subtitle: _subtitle,
+      onTap: () async {
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const _CacheSettingsPage()),
+        );
+        if (mounted) _refresh();
+      },
+    );
+  }
+}
+
+class _CacheSettingsPage extends StatefulWidget {
+  const _CacheSettingsPage();
+
+  @override
+  State<_CacheSettingsPage> createState() => _CacheSettingsPageState();
+}
+
+class _CacheSettingsPageState extends State<_CacheSettingsPage> {
+  String _sizeText = '0 B';
+  int _fileCount = 0;
+  bool _loading = true;
+  bool _clearing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final stats = await context.read<AppState>().audio.getCacheStats();
+    if (!mounted) return;
+    setState(() {
+      _sizeText = stats.formattedSize;
+      _fileCount = stats.fileCount;
+      _loading = false;
     });
   }
 
@@ -601,24 +971,72 @@ class _AudioCacheTileState extends State<_AudioCacheTile> {
     await _refresh();
     if (!mounted) return;
     setState(() => _clearing = false);
-    messenger.showSnackBar(const SnackBar(content: Text('已清理本地语音缓存')));
+    messenger.showSnackBar(const SnackBar(content: Text('已清理全部语音缓存')));
   }
 
   @override
   Widget build(BuildContext context) {
-    return _SettingsNavTile(
-      icon: Icons.cleaning_services_rounded,
-      iconColor: const Color(0xFF2E9C94),
-      title: '清理语音缓存',
-      subtitle: _subtitle,
-      trailing: _clearing
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : null,
-      onTap: _clear,
+    final p = GlobalMeowPalette.of(context);
+    return _SettingsSubPageScaffold(
+      title: '清理缓存',
+      children: [
+        LCCard(
+          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+          child: Column(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2E9C94).withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.cleaning_services_rounded,
+                  size: 28,
+                  color: Color(0xFF2E9C94),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                _loading ? '...' : _sizeText,
+                style: TextStyle(
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.6,
+                  color: p.text,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _loading ? '正在统计缓存...' : '已缓存 $_fileCount 条本地语音 MP3',
+                style: TextStyle(fontSize: 13, color: p.textMuted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        LCButton(
+          label: _clearing
+              ? '正在清理...'
+              : _fileCount == 0
+                  ? '暂无可清理缓存'
+                  : '清理缓存',
+          icon: Icons.delete_sweep_rounded,
+          variant: _fileCount == 0 ? LCButtonVariant.secondary : LCButtonVariant.danger,
+          loading: _clearing,
+          expanded: true,
+          onPressed: _fileCount == 0 || _clearing ? null : _clear,
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(
+            '清理仅移除本地缓存的语音 MP3 文件，不会影响你的词库与任何 FSRS 学习进度。',
+            style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.5),
+          ),
+        ),
+      ],
     );
   }
 }

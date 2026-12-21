@@ -21,14 +21,26 @@ void main() {
   );
 }
 
+final GlobalKey<ScaffoldMessengerState> _messengerKey =
+    GlobalKey<ScaffoldMessengerState>();
+
 class GlobalMeowApp extends StatelessWidget {
   const GlobalMeowApp({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final appState = context.read<AppState>();
+    appState.audio.onNotice = (message) {
+      final messenger = _messengerKey.currentState;
+      if (messenger == null) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    };
     final themeMode = context.select<AppState, ThemeMode>((s) => s.themeMode);
     return MaterialApp(
       title: '歪果喵',
+      scaffoldMessengerKey: _messengerKey,
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
       theme: GlobalMeowTheme.light(),

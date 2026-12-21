@@ -4,6 +4,7 @@ import '../data/database.dart';
 import '../domain/fsrs.dart';
 import '../domain/models.dart';
 import '../services/audio_service.dart';
+import '../services/azure_tts_service.dart';
 import '../services/launcher_icon_service.dart';
 
 class AppState extends ChangeNotifier {
@@ -34,6 +35,14 @@ class AppState extends ChangeNotifier {
 
   bool _preferOfflineTts = false;
   bool get preferOfflineTts => _preferOfflineTts;
+
+  String _azureKey = '';
+  String get azureKey => _azureKey;
+
+  String _azureRegion = AzureRegionOption.defaultRegion;
+  String get azureRegion => _azureRegion;
+
+  bool get hasAzureKey => _azureKey.trim().isNotEmpty;
 
   ThemeMode _themeMode = ThemeMode.system;
   ThemeMode get themeMode => _themeMode;
@@ -71,6 +80,8 @@ class AppState extends ChangeNotifier {
     _dailyReviewCap = prefs.getInt('daily_review_cap') ?? 60;
     _autoPlayAudio = prefs.getBool('auto_play_audio') ?? true;
     _preferOfflineTts = prefs.getBool('prefer_offline_tts') ?? false;
+    _azureKey = prefs.getString('azure_speech_key') ?? '';
+    _azureRegion = prefs.getString('azure_speech_region') ?? AzureRegionOption.defaultRegion;
     final tm = prefs.getString('theme_mode') ?? 'system';
     _themeMode = tm == 'dark'
         ? ThemeMode.dark
@@ -82,6 +93,8 @@ class AppState extends ChangeNotifier {
       accentId: _accentId,
       speechRate: _speechRate,
       preferOfflineTts: _preferOfflineTts,
+      azureKey: _azureKey,
+      azureRegion: _azureRegion,
     );
     await refresh();
     _ready = true;
@@ -153,6 +166,16 @@ class AppState extends ChangeNotifier {
     await audio.setPreferOfflineTts(value);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('prefer_offline_tts', value);
+    notifyListeners();
+  }
+
+  Future<void> setAzureConfig({required String key, required String region}) async {
+    _azureKey = key.trim();
+    _azureRegion = region.trim().isEmpty ? AzureRegionOption.defaultRegion : region.trim();
+    audio.setAzureConfig(key: _azureKey, region: _azureRegion);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('azure_speech_key', _azureKey);
+    await prefs.setString('azure_speech_region', _azureRegion);
     notifyListeners();
   }
 
