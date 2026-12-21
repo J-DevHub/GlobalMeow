@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
@@ -7,7 +8,7 @@ import '../domain/models.dart';
 
 class LangCatDatabase {
   static const String _dbName = 'langcat.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
   static const String allMixBookId = 'allmix';
 
   Database? _db;
@@ -20,9 +21,23 @@ class LangCatDatabase {
       fullPath,
       version: _dbVersion,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
     await _ensureSeedLoaded(_db!);
     return _db!;
+  }
+
+  Future<void> _onUpgrade(Database database, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      // Refresh dictionary tables while preserving fsrs_cards, review_logs, and daily_stats.
+      await database.transaction((txn) async {
+        await txn.delete('wordbook_words');
+        await txn.delete('examples');
+        await txn.delete('related_words');
+        await txn.delete('words');
+        await txn.delete('wordbooks');
+      });
+    }
   }
 
   Future<void> _onCreate(Database database, int version) async {
@@ -128,20 +143,28 @@ class LangCatDatabase {
   }
 
   Future<void> _ensureSeedLoaded(Database database) async {
-    final count = Sqflite.firstIntValue(
-          await database.rawQuery('SELECT COUNT(*) FROM wordbooks'),
+    final wordCount = Sqflite.firstIntValue(
+          await database.rawQuery('SELECT COUNT(*) FROM words'),
         ) ??
         0;
-    if (count > 0) return;
+    if (wordCount >= 1000) return;
 
-    final raw = await rootBundle.loadString('assets/data/wordbooks_en.json');
-    final data = jsonDecode(raw) as Map<String, dynamic>;
+    final gzData = await rootBundle.load('assets/data/wordbooks_en.json.gz');
+    final jsonBytes = gzip.decode(gzData.buffer.asUint8List());
+    final data = jsonDecode(utf8.decode(jsonBytes)) as Map<String, dynamic>;
     final books = (data['wordbooks'] as List).cast<Map<String, dynamic>>();
     final words = (data['words'] as List).cast<Map<String, dynamic>>();
 
     await database.transaction((txn) async {
+      await txn.delete('wordbook_words');
+      await txn.delete('examples');
+      await txn.delete('related_words');
+      await txn.delete('words');
+      await txn.delete('wordbooks');
+
+      final batch = txn.batch();
       for (final b in books) {
-        await txn.insert(
+        batch.insert(
           'wordbooks',
           {
             'id': b['id'],
@@ -163,7 +186,7 @@ class LangCatDatabase {
       for (var i = 0; i < words.length; i++) {
         final w = words[i];
         final wid = w['id'] as String;
-        await txn.insert(
+        batch.insert(
           'words',
           {
             'id': wid,
@@ -182,7 +205,7 @@ class LangCatDatabase {
 
         final bookIds = (w['books'] as List? ?? const []).cast<String>();
         for (final bid in bookIds) {
-          await txn.insert(
+          batch.insert(
             'wordbook_words',
             {'wordbook_id': bid, 'word_id': wid, 'sort_order': i},
             conflictAlgorithm: ConflictAlgorithm.ignore,
@@ -190,7 +213,7 @@ class LangCatDatabase {
         }
 
         for (final ex in (w['examples'] as List? ?? const []).cast<Map<String, dynamic>>()) {
-          await txn.insert('examples', {
+          batch.insert('examples', {
             'word_id': wid,
             'sentence': ex['sentence'] ?? '',
             'translation_zh': ex['translation_zh'] ?? '',
@@ -199,7 +222,7 @@ class LangCatDatabase {
         }
 
         for (final rel in (w['related'] as List? ?? const []).cast<Map<String, dynamic>>()) {
-          await txn.insert('related_words', {
+          batch.insert('related_words', {
             'word_id': wid,
             'term': rel['term'] ?? '',
             'relation_type': rel['relation_type'] ?? 'synonym',
@@ -207,6 +230,7 @@ class LangCatDatabase {
           });
         }
       }
+      await batch.commit(noResult: true);
     });
   }
 
@@ -441,7 +465,11 @@ class LangCatDatabase {
     return _hydrateWords(database, combined);
   }
 
-  Future<List<WordEntry>> getWordsByBook(String wordbookId, {String query = ''}) async {
+  Future<List<WordEntry>> getWordsByBook(
+    String wordbookId, {
+    String query = '',
+    int limit = 120,
+  }) async {
     final database = await db;
     final q = '%${query.trim()}%';
     final isAll = wordbookId == allMixBookId;
@@ -449,9 +477,9 @@ class LangCatDatabase {
     final rows = isAll
         ? await database.rawQuery(
             query.trim().isEmpty
-                ? 'SELECT * FROM words ORDER BY headword ASC'
-                : 'SELECT * FROM words WHERE headword LIKE ? OR meaning_zh LIKE ? ORDER BY headword ASC',
-            query.trim().isEmpty ? [] : [q, q],
+                ? 'SELECT * FROM words ORDER BY headword ASC LIMIT ?'
+                : 'SELECT * FROM words WHERE headword LIKE ? OR meaning_zh LIKE ? ORDER BY headword ASC LIMIT ?',
+            query.trim().isEmpty ? [limit] : [q, q, limit],
           )
         : await database.rawQuery(
             query.trim().isEmpty
@@ -460,14 +488,16 @@ class LangCatDatabase {
                   INNER JOIN wordbook_words ww ON ww.word_id = w.id
                   WHERE ww.wordbook_id = ?
                   ORDER BY w.headword ASC
+                  LIMIT ?
                 '''
                 : '''
                   SELECT w.* FROM words w
                   INNER JOIN wordbook_words ww ON ww.word_id = w.id
                   WHERE ww.wordbook_id = ? AND (w.headword LIKE ? OR w.meaning_zh LIKE ?)
                   ORDER BY w.headword ASC
+                  LIMIT ?
                 ''',
-            query.trim().isEmpty ? [wordbookId] : [wordbookId, q, q],
+            query.trim().isEmpty ? [wordbookId, limit] : [wordbookId, q, q, limit],
           );
 
     return _hydrateWords(database, rows);

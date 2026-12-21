@@ -72,9 +72,10 @@ class HomeScreen extends StatelessWidget {
                       .map(
                         (a) => LCSelectOption<String>(
                           value: a.id,
-                          label: a.flag,
+                          label: a.label,
                           leadingText: a.flag,
-                          subtitle: '${a.label} · ${a.nativeLabel}',
+                          subtitle: a.nativeLabel,
+                          compactLabel: '',
                         ),
                       )
                       .toList(),
@@ -199,11 +200,12 @@ class HomeScreen extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        flex: 3,
+                        flex: 1,
                         child: LCButton(
                           label: '开始学习',
                           icon: Icons.play_arrow_rounded,
                           expanded: true,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                           onPressed: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
@@ -218,12 +220,13 @@ class HomeScreen extends StatelessWidget {
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        flex: 2,
+                        flex: 1,
                         child: LCButton(
                           label: '随机抽背',
                           icon: Icons.shuffle_rounded,
                           variant: LCButtonVariant.secondary,
                           expanded: true,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                           onPressed: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(

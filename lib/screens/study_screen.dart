@@ -122,9 +122,10 @@ class _StudyScreenState extends State<StudyScreen> {
                     .map(
                       (a) => LCSelectOption<String>(
                         value: a.id,
-                        label: a.flag,
+                        label: a.label,
                         leadingText: a.flag,
-                        subtitle: '${a.label} · ${a.nativeLabel}',
+                        subtitle: a.nativeLabel,
+                        compactLabel: '',
                       ),
                     )
                     .toList(),

@@ -71,6 +71,7 @@ Future<T?> showLCDialog<T>({
 class LCSelectOption<T> {
   final T value;
   final String label;
+  final String? compactLabel;
   final String? subtitle;
   final String? leadingText;
   final IconData? icon;
@@ -78,6 +79,7 @@ class LCSelectOption<T> {
   const LCSelectOption({
     required this.value,
     required this.label,
+    this.compactLabel,
     this.subtitle,
     this.leadingText,
     this.icon,
@@ -150,26 +152,29 @@ class LCSelect<T> extends StatelessWidget {
           mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
           children: [
             if (selected?.leadingText != null) ...[
-              Text(selected!.leadingText!, style: const TextStyle(fontSize: 15)),
-              const SizedBox(width: 6),
+              Text(selected!.leadingText!, style: TextStyle(fontSize: compact ? 18 : 15)),
+              if (!compact || (selected.compactLabel ?? selected.label).isNotEmpty)
+                const SizedBox(width: 6),
             ] else if (selected?.icon != null) ...[
               Icon(selected!.icon, size: compact ? 15 : 18, color: p.primary),
-              const SizedBox(width: 8),
+              if (!compact || (selected.compactLabel ?? selected.label).isNotEmpty)
+                const SizedBox(width: 8),
             ],
-            if (compact)
-              Flexible(
-                child: Text(
-                  selected?.label ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: p.text,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+            if (compact) ...[
+              if ((selected?.compactLabel ?? selected?.label ?? '').isNotEmpty)
+                Flexible(
+                  child: Text(
+                    selected?.compactLabel ?? selected?.label ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: p.text,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              )
-            else
+            ] else
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

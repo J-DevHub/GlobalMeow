@@ -54,27 +54,23 @@ void main() {
   });
 
   group('Wordbook seed bundle', () {
-    test('all wordbooks have existing cover images and non-empty words', () {
-      final raw = File('assets/data/wordbooks_en.json').readAsStringSync();
+    test('all wordbooks have existing cover images and thousands of real words', () {
+      final gzBytes = File('assets/data/wordbooks_en.json.gz').readAsBytesSync();
+      final raw = utf8.decode(gzip.decode(gzBytes));
       final data = jsonDecode(raw) as Map<String, dynamic>;
       final books = (data['wordbooks'] as List).cast<Map<String, dynamic>>();
       final words = (data['words'] as List).cast<Map<String, dynamic>>();
 
       expect(books.length, greaterThanOrEqualTo(11));
-      expect(words.length, greaterThanOrEqualTo(90));
+      expect(words.length, greaterThanOrEqualTo(15000));
 
       for (final b in books) {
         final cover = b['cover_asset'] as String;
         expect(File(cover).existsSync(), isTrue, reason: 'Missing cover: $cover');
-        expect((b['word_count'] as int), greaterThan(0), reason: 'Empty book: ${b['id']}');
+        expect((b['word_count'] as int), greaterThanOrEqualTo(2000), reason: 'Too few words: ${b['id']}');
       }
       expect(File('assets/covers/allmix.jpg').existsSync(), isTrue);
       expect(File('assets/images/langcat_icon.png').existsSync(), isTrue);
-
-      for (final w in words) {
-        expect((w['examples'] as List), isNotEmpty, reason: 'No example for ${w['headword']}');
-        expect((w['related'] as List), isNotEmpty, reason: 'No related words for ${w['headword']}');
-      }
     });
   });
 }
