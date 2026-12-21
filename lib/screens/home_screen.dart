@@ -55,7 +55,9 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'GlobalMeow · 坚持一点点，记忆自然生长',
+                        'GlobalMeow · 每天一点点',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12, color: p.textMuted),
                       ),
                     ],
@@ -250,8 +252,14 @@ class HomeScreen extends StatelessWidget {
             Row(
               children: [
                 _MiniStatCard(
-                  label: '待复习',
-                  value: '${summary?.dueWords ?? 0}',
+                  label: '新学',
+                  value: '$todayNew/${state.dailyNewGoal}',
+                  color: p.primary,
+                ),
+                const SizedBox(width: 10),
+                _MiniStatCard(
+                  label: '复习',
+                  value: '$todayReview/${(todayReview + (summary?.dueWords ?? 0)).clamp(0, state.dailyReviewCap)}',
                   color: GlobalMeowColors.hard,
                 ),
                 const SizedBox(width: 10),
@@ -259,12 +267,6 @@ class HomeScreen extends StatelessWidget {
                   label: '已掌握',
                   value: '${summary?.masteredWords ?? 0}',
                   color: GlobalMeowColors.good,
-                ),
-                const SizedBox(width: 10),
-                _MiniStatCard(
-                  label: '总词库',
-                  value: '${summary?.totalWords ?? 0}',
-                  color: p.primary,
                 ),
               ],
             ),
@@ -283,6 +285,15 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
+                Text(
+                  '(总词库 ${summary?.totalWords ?? 0} 条)',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: p.textMuted,
+                  ),
+                ),
+                const SizedBox(width: 8),
                 GestureDetector(
                   onTap: onOpenWordbooks,
                   child: Text(
@@ -392,12 +403,21 @@ class _MiniStatCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: color,
+            SizedBox(
+              height: 28,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 2),
