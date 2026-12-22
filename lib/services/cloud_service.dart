@@ -171,19 +171,23 @@ class CloudService {
   String _accessToken = '';
   String _refreshToken = '';
   CloudUser? _user;
+  String _deviceId = '';
   int _syncCursor = 0;
   int _lastSyncAtMs = 0;
-  bool _syncTtsKey = false;
+  int _lastPushAtMs = 0;
+  bool _syncTtsKey = true;
   bool _autoSync = true;
 
   String get serverUrl => _serverUrl;
   String get accessToken => _accessToken;
   CloudUser? get user => _user;
+  String get deviceId => _deviceId;
   bool get isLoggedIn => _accessToken.isNotEmpty && _user != null;
   bool get isVip =>
       isLoggedIn && (_user!.subscription.isVip || _user!.role == 'admin');
   int get syncCursor => _syncCursor;
   int get lastSyncAtMs => _lastSyncAtMs;
+  int get lastPushAtMs => _lastPushAtMs;
   bool get syncTtsKey => _syncTtsKey;
   bool get autoSync => _autoSync;
 
@@ -211,12 +215,19 @@ class CloudService {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _serverUrl = defaultServerUrl;
+    _deviceId = prefs.getString('cloud_device_id') ?? '';
+    if (_deviceId.isEmpty) {
+      final now = DateTime.now().microsecondsSinceEpoch;
+      _deviceId = 'dev_${now.toRadixString(36)}_${(now ^ 0x5f3759df).toRadixString(36)}';
+      await prefs.setString('cloud_device_id', _deviceId);
+    }
     _accessToken = prefs.getString('cloud_access_token') ?? '';
     _refreshToken = prefs.getString('cloud_refresh_token') ?? '';
     _syncCursor = prefs.getInt('cloud_sync_cursor') ?? 0;
     _lastSyncAtMs = prefs.getInt('cloud_last_sync_ms') ?? 0;
-    _syncTtsKey = prefs.getBool('cloud_sync_tts_key') ?? false;
-    _autoSync = prefs.getBool('cloud_auto_sync') ?? true;
+    _lastPushAtMs = prefs.getInt('cloud_last_push_ms') ?? 0;
+    _syncTtsKey = true;
+    _autoSync = true;
     final cachedUser = prefs.getString('cloud_user_json');
     if (cachedUser != null && cachedUser.isNotEmpty) {
       try {
@@ -251,6 +262,14 @@ class CloudService {
     await prefs.setInt('cloud_last_sync_ms', _lastSyncAtMs);
   }
 
+  Future<void> updateLastPushAt(int ms) async {
+    _lastPushAtMs = ms;
+    _lastSyncAtMs = ms;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('cloud_last_push_ms', _lastPushAtMs);
+    await prefs.setInt('cloud_last_sync_ms', _lastSyncAtMs);
+  }
+
   Future<void> _saveSession(String access, String refresh, Map<String, dynamic> userJson) async {
     _accessToken = access;
     if (refresh.isNotEmpty) _refreshToken = refresh;
@@ -266,11 +285,15 @@ class CloudService {
     _refreshToken = '';
     _user = null;
     _syncCursor = 0;
+    _lastSyncAtMs = 0;
+    _lastPushAtMs = 0;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('cloud_access_token');
     await prefs.remove('cloud_refresh_token');
     await prefs.remove('cloud_user_json');
     await prefs.remove('cloud_sync_cursor');
+    await prefs.remove('cloud_last_sync_ms');
+    await prefs.remove('cloud_last_push_ms');
   }
 
   Uri _uri(String path, [Map<String, String>? query]) {

@@ -740,9 +740,38 @@ class GlobalMeowDatabase {
     return database.query('fsrs_cards');
   }
 
+  Future<List<Map<String, Object?>>> getCardsModifiedSince(int sinceMs) async {
+    if (sinceMs <= 0) return getAllCardsForSync();
+    final database = await db;
+    return database.query(
+      'fsrs_cards',
+      where: 'last_reviewed_at IS NOT NULL AND last_reviewed_at >= ?',
+      whereArgs: [sinceMs],
+    );
+  }
+
   Future<List<Map<String, Object?>>> getAllDailyStatsForSync() async {
     final database = await db;
     return database.query('daily_stats');
+  }
+
+  Future<List<Map<String, Object?>>> getDailyStatRowForDate(String date) async {
+    final database = await db;
+    return database.query('daily_stats', where: 'date = ?', whereArgs: [date]);
+  }
+
+  Future<Set<String>> getWordIdsReviewedSince(int sinceMs) async {
+    final database = await db;
+    final rows = await database.query(
+      'fsrs_cards',
+      columns: ['word_id'],
+      where: 'last_reviewed_at IS NOT NULL AND last_reviewed_at >= ?',
+      whereArgs: [sinceMs],
+    );
+    return rows
+        .map((r) => (r['word_id'] ?? '').toString())
+        .where((id) => id.isNotEmpty)
+        .toSet();
   }
 
   Future<void> applySyncedCard(Map<String, dynamic> payload) async {

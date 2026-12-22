@@ -69,10 +69,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: _SettingsNavTile(
                   icon: Icons.cloud_sync_rounded,
                   iconColor: p.primary,
-                  title: '账号与云同步',
+                  title: state.cloud.isLoggedIn && state.cloud.user != null
+                      ? state.cloud.user!.nickname
+                      : '账号与云同步',
                   subtitle: state.cloud.isLoggedIn && state.cloud.user != null
-                      ? '${state.cloud.user!.nickname} · ${state.cloud.user!.subscription.displayLabel}'
-                      : '登录注册 · 头像资料 · 多端加密同步',
+                      ? '自动云同步已开启 · 点击管理资料与会员'
+                      : '登录注册 · 头像资料 · 多端自动同步',
+                  trailing: state.cloud.isLoggedIn && state.cloud.user != null
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: state.cloud.isVip
+                                ? const Color(0xFFD97706).withValues(alpha: 0.14)
+                                : p.surfaceAlt,
+                            borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
+                            border: Border.all(
+                              color: state.cloud.isVip
+                                  ? const Color(0xFFD97706).withValues(alpha: 0.45)
+                                  : p.border,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                state.cloud.isVip
+                                    ? Icons.workspace_premium_rounded
+                                    : Icons.workspace_premium_outlined,
+                                size: 13,
+                                color: state.cloud.isVip
+                                    ? const Color(0xFFD97706)
+                                    : p.textMuted,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                state.cloud.isVip ? 'VIP' : '非VIP',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: state.cloud.isVip
+                                      ? const Color(0xFFD97706)
+                                      : p.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : null,
                   onTap: () => _push(const AccountScreen()),
                 ),
               ),

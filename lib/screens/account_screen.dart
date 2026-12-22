@@ -4,7 +4,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../design_system/design_system.dart';
-import '../services/sync_engine.dart';
 import '../state/app_state.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -30,9 +29,7 @@ class _AccountScreenState extends State<AccountScreen> {
   final _codeCtrl = TextEditingController();
   final _nickCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
-  final _vipKeyCtrl = TextEditingController();
   bool _lbVisible = true;
-  String _syncMsg = '';
 
   @override
   void initState() {
@@ -58,7 +55,6 @@ class _AccountScreenState extends State<AccountScreen> {
     _codeCtrl.dispose();
     _nickCtrl.dispose();
     _bioCtrl.dispose();
-    _vipKeyCtrl.dispose();
     super.dispose();
   }
 
@@ -110,7 +106,7 @@ class _AccountScreenState extends State<AccountScreen> {
       if (_mode == 0) {
         await state.cloud.login(email: _emailCtrl.text, password: _passCtrl.text);
         _syncProfileControllers(state);
-        state.notifyCloudChanged();
+        state.onAuthChanged();
         _toast('登录成功');
       } else if (_mode == 1) {
         await state.cloud.register(
@@ -120,7 +116,7 @@ class _AccountScreenState extends State<AccountScreen> {
           nickname: _nickCtrl.text,
         );
         _syncProfileControllers(state);
-        state.notifyCloudChanged();
+        state.onAuthChanged();
         _toast('注册并登录成功');
       } else {
         await state.cloud.resetPassword(
@@ -131,42 +127,6 @@ class _AccountScreenState extends State<AccountScreen> {
         _toast('密码已重置，请使用新密码登录');
         if (mounted) setState(() => _mode = 0);
       }
-    } catch (e) {
-      _toast('$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _redeemVipKey(AppState state) async {
-    final code = _vipKeyCtrl.text.trim();
-    if (code.isEmpty) {
-      _toast('请输入 VIP 兑换卡密');
-      return;
-    }
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      final days = await state.cloud.redeemVipKey(code);
-      _vipKeyCtrl.clear();
-      state.notifyCloudChanged();
-      final label = days >= 36500 ? '永久 VIP' : '$days 天 VIP';
-      _toast('兑换成功！已增加 $label');
-    } catch (e) {
-      _toast('$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _refreshVipStatus(AppState state) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await state.cloud.fetchMe();
-      _syncProfileControllers(state);
-      state.notifyCloudChanged();
-      _toast(state.cloud.isVip ? 'VIP 状态已生效！' : '当前账号暂未开通 VIP');
     } catch (e) {
       _toast('$e');
     } finally {
@@ -215,31 +175,20 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
-  Future<void> _syncNow(AppState state) async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _syncMsg = '正在双向增量同步...';
-    });
-    try {
-      final res = await SyncEngine.syncNow(state);
-      if (!mounted) return;
-      setState(() => _syncMsg = '同步完成：上传 ${res.pushed} 条 · 拉取 ${res.pulled} 条');
-      _toast('云同步完成');
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _syncMsg = '同步失败：$e');
-      _toast('$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   String _formatExpireDate(int? expiresAtMs, String planCode, bool isVip) {
     if (!isVip) return '未开通 VIP';
     if (planCode == 'lifetime' || expiresAtMs == null) return '永久有效';
     final dt = DateTime.fromMillisecondsSinceEpoch(expiresAtMs).toLocal();
     return '有效期至 ${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+  }
+
+  String _formatLastSync(int ms) {
+    if (ms <= 0) return '已开启自动同步';
+    final dt = DateTime.fromMillisecondsSinceEpoch(ms).toLocal();
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    final ss = dt.second.toString().padLeft(2, '0');
+    return '自动同步正常 · 最近同步 $hh:$mm:$ss';
   }
 
   InputDecoration _dec(GlobalMeowPalette p, String hint, {Widget? suffix}) {
@@ -265,76 +214,221 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  Widget _buildVipRedeemCard(GlobalMeowPalette p, AppState state, bool isVip) {
+  Widget _buildVipStatusChip(GlobalMeowPalette p, AppState state, bool isVip) {
     final user = state.cloud.user!;
-    final expireText = _formatExpireDate(
-      user.subscription.expiresAtMs,
-      user.subscription.planCode,
-      isVip,
-    );
-    return LCCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.workspace_premium_rounded, color: const Color(0xFFD97706), size: 22),
-              const SizedBox(width: 8),
-              Text(
-                isVip ? 'VIP 会员续期' : '激活 VIP 会员',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.text),
-              ),
-              const Spacer(),
-              LCBadge(
-                text: user.subscription.displayLabel,
+    final label = isVip
+        ? (user.subscription.planCode == 'lifetime' ? '永久 VIP' : 'VIP')
+        : '非VIP';
+    return GestureDetector(
+      onTap: () => _showVipRedeemDialog(state),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: isVip
+              ? const Color(0xFFD97706).withValues(alpha: 0.14)
+              : p.surfaceAlt,
+          borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
+          border: Border.all(
+            color: isVip
+                ? const Color(0xFFD97706).withValues(alpha: 0.5)
+                : p.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isVip
+                  ? Icons.workspace_premium_rounded
+                  : Icons.workspace_premium_outlined,
+              size: 14,
+              color: isVip ? const Color(0xFFD97706) : p.textMuted,
+            ),
+            const SizedBox(width: 3),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
                 color: isVip ? const Color(0xFFD97706) : p.textMuted,
               ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            isVip
-                ? '$expireText · 输入新卡密可叠加天数'
-                : '当前为免费账号，需激活 VIP 后方可使用全部词库与学习功能。',
-            style: TextStyle(fontSize: 12.5, color: p.textMuted, height: 1.4),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _vipKeyCtrl,
-            autocorrect: false,
-            enableSuggestions: false,
-            textCapitalization: TextCapitalization.characters,
-            style: TextStyle(fontSize: 14, color: p.text, letterSpacing: 0.6),
-            decoration: _dec(p, '输入 VIP 卡密（例如 GM-XXXX-XXXX-XXXX）'),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: LCButton(
-                  label: '立即兑换',
-                  icon: Icons.vpn_key_rounded,
-                  loading: _busy,
-                  expanded: true,
-                  onPressed: _busy ? null : () => _redeemVipKey(state),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: LCButton(
-                  label: '刷新状态',
-                  variant: LCButtonVariant.secondary,
-                  expanded: true,
-                  onPressed: _busy ? null : () => _refreshVipStatus(state),
-                ),
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  Future<void> _showVipRedeemDialog(AppState state) async {
+    final keyCtrl = TextEditingController();
+    bool dialogBusy = false;
+    String? dialogError;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final p = GlobalMeowPalette.of(ctx);
+            final user = state.cloud.user;
+            final isVip = state.cloud.isVip;
+            final expireText = user != null
+                ? _formatExpireDate(
+                    user.subscription.expiresAtMs,
+                    user.subscription.planCode,
+                    isVip,
+                  )
+                : '未开通 VIP';
+
+            return AlertDialog(
+              backgroundColor: p.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(GlobalMeowRadii.xl),
+              ),
+              title: Row(
+                children: [
+                  Icon(
+                    isVip
+                        ? Icons.workspace_premium_rounded
+                        : Icons.workspace_premium_outlined,
+                    color: isVip ? const Color(0xFFD97706) : p.textMuted,
+                    size: 24,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      isVip ? 'VIP 会员与续期' : '激活 VIP 会员',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: p.text,
+                      ),
+                    ),
+                  ),
+                  if (user != null)
+                    LCBadge(
+                      text: user.subscription.displayLabel,
+                      color: isVip ? const Color(0xFFD97706) : p.textMuted,
+                    ),
+                ],
+              ),
+              content: SizedBox(
+                width: 380,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isVip
+                          ? '$expireText · 输入新卡密可自动叠加天数'
+                          : '当前为免费账号，输入卡密激活 VIP 即可解锁全部词库与多端云同步功能。',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: p.textMuted,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: keyCtrl,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textCapitalization: TextCapitalization.characters,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: p.text,
+                        letterSpacing: 0.6,
+                      ),
+                      decoration: _dec(p, '输入 VIP 卡密（例如 GM-XXXX-XXXX-XXXX）'),
+                    ),
+                    if (dialogError != null && dialogError!.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        dialogError!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: GlobalMeowColors.again,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actionsPadding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+              actions: [
+                TextButton(
+                  onPressed: dialogBusy
+                      ? null
+                      : () async {
+                          setDialogState(() {
+                            dialogBusy = true;
+                            dialogError = null;
+                          });
+                          try {
+                            await state.cloud.fetchMe();
+                            _syncProfileControllers(state);
+                            state.notifyCloudChanged();
+                            if (ctx.mounted) {
+                              Navigator.of(ctx).pop();
+                            }
+                            _toast(
+                              state.cloud.isVip
+                                  ? 'VIP 状态已生效！'
+                                  : '当前账号暂未开通 VIP',
+                            );
+                          } catch (e) {
+                            setDialogState(() => dialogError = '$e');
+                          } finally {
+                            if (ctx.mounted) {
+                              setDialogState(() => dialogBusy = false);
+                            }
+                          }
+                        },
+                  child: const Text('刷新状态'),
+                ),
+                TextButton(
+                  onPressed: dialogBusy ? null : () => Navigator.of(ctx).pop(),
+                  child: const Text('取消'),
+                ),
+                LCButton(
+                  label: '立即兑换',
+                  icon: Icons.vpn_key_rounded,
+                  loading: dialogBusy,
+                  onPressed: dialogBusy
+                      ? null
+                      : () async {
+                          final code = keyCtrl.text.trim();
+                          if (code.isEmpty) {
+                            setDialogState(() => dialogError = '请输入 VIP 兑换卡密');
+                            return;
+                          }
+                          setDialogState(() {
+                            dialogBusy = true;
+                            dialogError = null;
+                          });
+                          try {
+                            await state.cloud.redeemVipKey(code);
+                            state.notifyCloudChanged();
+                            if (ctx.mounted) {
+                              Navigator.of(ctx).pop();
+                            }
+                            _toast('VIP 卡密兑换成功！');
+                          } catch (e) {
+                            setDialogState(() => dialogError = '$e');
+                          } finally {
+                            if (ctx.mounted) {
+                              setDialogState(() => dialogBusy = false);
+                            }
+                          }
+                        },
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    keyCtrl.dispose();
   }
 
   @override
@@ -394,7 +488,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 const SizedBox(height: 6),
                 Center(
                   child: Text(
-                    loggedIn ? '请使用卡密激活 VIP 会员以解锁全部学习功能' : '请先登录或注册账号，激活 VIP 后即可开始学习',
+                    loggedIn ? '点击昵称旁的 VIP 标识或下方按钮输入卡密激活会员' : '请先登录或注册账号，激活 VIP 后即可开始学习',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, color: p.textMuted),
                   ),
@@ -482,11 +576,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   ),
                 ),
               ] else ...[
-                // VIP Redeem Card (always shown at top when in gate, or near top when logged in)
-                _buildVipRedeemCard(p, state, isVip),
-                const SizedBox(height: 16),
-
-                // Profile card
+                // Profile card (with clickable VIP badge next to nickname)
                 LCCard(
                   padding: const EdgeInsets.all(18),
                   child: Column(
@@ -528,11 +618,19 @@ class _AccountScreenState extends State<AccountScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  user.nickname,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text),
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        user.nickname,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    _buildVipStatusChip(p, state, isVip),
+                                  ],
                                 ),
                                 const SizedBox(height: 4),
                                 Text(user.email, style: TextStyle(fontSize: 12.5, color: p.textMuted)),
@@ -554,7 +652,42 @@ class _AccountScreenState extends State<AccountScreen> {
                           ),
                         ],
                       ),
+                      if (widget.isGate && !isVip) ...[
+                        const SizedBox(height: 16),
+                        LCButton(
+                          label: '输入卡密激活 VIP',
+                          icon: Icons.vpn_key_rounded,
+                          expanded: true,
+                          onPressed: () => _showVipRedeemDialog(state),
+                        ),
+                      ],
                       if (!widget.isGate) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: p.surfaceAlt,
+                            borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.cloud_done_rounded,
+                                size: 15,
+                                color: state.isSyncing ? p.primary : GlobalMeowColors.good,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  state.isSyncing
+                                      ? '正在后台同步学习记录与词书配置...'
+                                      : _formatLastSync(state.cloud.lastSyncAtMs),
+                                  style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                         const SizedBox(height: 16),
                         Text('昵称', style: TextStyle(fontSize: 13, color: p.textMuted)),
                         const SizedBox(height: 6),
@@ -594,53 +727,6 @@ class _AccountScreenState extends State<AccountScreen> {
                   ),
                 ),
 
-                if (!widget.isGate) ...[
-                  const SizedBox(height: 16),
-                  // Sync card
-                  LCCard(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('云同步设置', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.text)),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('加密同步我的 Google TTS Key', style: TextStyle(fontSize: 14.5, color: p.text)),
-                                  Text('使用 AES-256-GCM 密文存储在服务端', style: TextStyle(fontSize: 11.5, color: p.textMuted)),
-                                ],
-                              ),
-                            ),
-                            LCSwitch(
-                              value: state.cloud.syncTtsKey,
-                              onChanged: (v) async {
-                                await state.cloud.setSyncPreferences(syncTtsKey: v);
-                                state.notifyCloudChanged();
-                              },
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        LCButton(
-                          label: '立即同步',
-                          icon: Icons.sync_rounded,
-                          loading: _busy,
-                          expanded: true,
-                          onPressed: _busy ? null : () => _syncNow(state),
-                        ),
-                        if (_syncMsg.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Center(child: Text(_syncMsg, style: TextStyle(fontSize: 12, color: p.textMuted))),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-
                 const SizedBox(height: 16),
                 LCButton(
                   label: '退出登录',
@@ -648,7 +734,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   expanded: true,
                   onPressed: () async {
                     await state.cloud.logout();
-                    state.notifyCloudChanged();
+                    state.onAuthChanged();
                     _toast('已退出登录');
                   },
                 ),

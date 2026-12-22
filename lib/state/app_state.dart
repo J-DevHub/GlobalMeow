@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/database.dart';
@@ -7,6 +10,7 @@ import '../services/audio_service.dart';
 import '../services/cloud_service.dart';
 import '../services/google_tts_service.dart';
 import '../services/launcher_icon_service.dart';
+import '../services/sync_engine.dart';
 
 class AppState extends ChangeNotifier {
   final GlobalMeowDatabase database = GlobalMeowDatabase();
@@ -62,11 +66,38 @@ class AppState extends ChangeNotifier {
   StudySummary? get summary => _summary;
 
   static const int medalTargetDays = 14;
+  static const Duration _heartbeatInterval = Duration(seconds: 20);
+  static const Duration _debounceSyncDelay = Duration(milliseconds: 1500);
 
   bool get hasStreakMedal => (_summary?.streakDays ?? 0) >= medalTargetDays;
 
   List<String> _mixBookIds = const []; // empty = all wordbooks
   List<String> get mixBookIds => _mixBookIds;
+
+  // Automatic heartbeat & incremental sync state
+  int _settingsUpdatedAt = 0;
+  int get settingsUpdatedAt => _settingsUpdatedAt;
+
+  bool _settingsDirty = false;
+  bool get settingsDirty => _settingsDirty;
+
+  bool _studyDirty = false;
+  bool get studyDirty => _studyDirty;
+
+  bool _ttsKeyDirty = false;
+  bool get ttsKeyDirty => _ttsKeyDirty;
+
+  int _lastResetAtMs = 0;
+  int get lastResetAtMs => _lastResetAtMs;
+
+  bool _resetDirty = false;
+  bool get resetDirty => _resetDirty;
+
+  bool _syncInFlight = false;
+  bool get isSyncing => _syncInFlight;
+  bool _syncQueued = false;
+  Timer? _heartbeatTimer;
+  Timer? _debounceSyncTimer;
 
   Wordbook? get activeWordbook {
     if (_wordbooks.isEmpty) return null;
@@ -92,6 +123,10 @@ class AppState extends ChangeNotifier {
     _googleModel = prefs.getString('gcloud_tts_model') ?? GoogleTtsModelOption.defaultModel;
     _googleVoice = prefs.getString('gcloud_tts_voice') ?? '';
     _proxyUrl = prefs.getString('gcloud_tts_proxy') ?? '';
+    _settingsUpdatedAt = prefs.getInt('settings_updated_at') ?? 0;
+    _settingsDirty = prefs.getBool('settings_dirty') ?? false;
+    _lastResetAtMs = prefs.getInt('last_reset_at_ms') ?? 0;
+    _resetDirty = prefs.getBool('reset_dirty') ?? false;
     final tm = prefs.getString('theme_mode') ?? 'system';
     _themeMode = tm == 'dark'
         ? ThemeMode.dark
@@ -109,13 +144,316 @@ class AppState extends ChangeNotifier {
       proxyUrl: _proxyUrl,
     );
     await cloud.init();
-    if (cloud.isLoggedIn) {
-      cloud.fetchMe().then((_) => notifyListeners()).catchError((_) {});
-    }
     await _loadSavedSessionFromPrefs();
     await refresh();
     _ready = true;
     notifyListeners();
+
+    if (cloud.isLoggedIn) {
+      cloud.fetchMe().then((_) => notifyListeners()).catchError((_) {});
+      startSyncHeartbeat();
+      triggerSync(immediate: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    stopSyncHeartbeat();
+    super.dispose();
+  }
+
+  void startSyncHeartbeat() {
+    _heartbeatTimer?.cancel();
+    if (!cloud.isLoggedIn) return;
+    _heartbeatTimer = Timer.periodic(_heartbeatInterval, (_) {
+      if (cloud.isLoggedIn) {
+        triggerSync(immediate: true);
+      } else {
+        stopSyncHeartbeat();
+      }
+    });
+  }
+
+  void stopSyncHeartbeat() {
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = null;
+    _debounceSyncTimer?.cancel();
+    _debounceSyncTimer = null;
+  }
+
+  /// Called after login, register, or logout to manage automatic sync lifecycle.
+  void onAuthChanged() {
+    if (cloud.isLoggedIn) {
+      startSyncHeartbeat();
+      triggerSync(immediate: true, forceFullPush: cloud.lastPushAtMs == 0);
+    } else {
+      stopSyncHeartbeat();
+    }
+    notifyListeners();
+  }
+
+  /// Schedules a seamless background sync. Debounced by default so rapid word
+  /// reviews or setting adjustments batch cleanly into a single network roundtrip.
+  void triggerSync({bool immediate = false, bool forceFullPush = false}) {
+    if (!cloud.isLoggedIn) return;
+    if (immediate) {
+      _debounceSyncTimer?.cancel();
+      _debounceSyncTimer = null;
+      unawaited(_runBackgroundSync(forceFullPush: forceFullPush));
+      return;
+    }
+    _debounceSyncTimer?.cancel();
+    _debounceSyncTimer = Timer(_debounceSyncDelay, () {
+      unawaited(_runBackgroundSync(forceFullPush: forceFullPush));
+    });
+  }
+
+  Future<void> _runBackgroundSync({bool forceFullPush = false}) async {
+    if (!cloud.isLoggedIn) return;
+    if (_syncInFlight) {
+      _syncQueued = true;
+      return;
+    }
+    _syncInFlight = true;
+    try {
+      await SyncEngine.syncNow(this, forceFullPush: forceFullPush);
+    } catch (_) {
+      // Silent failure on background heartbeat; next tick will retry seamlessly.
+    } finally {
+      _syncInFlight = false;
+      if (_syncQueued) {
+        _syncQueued = false;
+        if (cloud.isLoggedIn) {
+          unawaited(_runBackgroundSync());
+        }
+      }
+    }
+  }
+
+  Future<void> _markSettingsDirty() async {
+    _settingsUpdatedAt = DateTime.now().millisecondsSinceEpoch;
+    _settingsDirty = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('settings_updated_at', _settingsUpdatedAt);
+    await prefs.setBool('settings_dirty', true);
+    triggerSync();
+  }
+
+  Future<void> markSyncedAfterPush() async {
+    _settingsDirty = false;
+    _studyDirty = false;
+    _ttsKeyDirty = false;
+    _resetDirty = false;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('settings_dirty', false);
+    await prefs.setBool('reset_dirty', false);
+  }
+
+  static const String _deviceStatsPrefix = 'daily_stats_devices_';
+
+  Future<Map<String, Map<String, int>>> loadDeviceDailyStats(String date) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('$_deviceStatsPrefix$date');
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return {};
+      final out = <String, Map<String, int>>{};
+      decoded.forEach((devId, val) {
+        if (val is Map) {
+          out[devId.toString()] = {
+            'new_count': (val['new_count'] as num?)?.toInt() ?? 0,
+            'review_count': (val['review_count'] as num?)?.toInt() ?? 0,
+            'correct_count': (val['correct_count'] as num?)?.toInt() ?? 0,
+            'study_seconds': (val['study_seconds'] as num?)?.toInt() ?? 0,
+          };
+        }
+      });
+      return out;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> _saveDeviceDailyStats(
+    String date,
+    Map<String, Map<String, int>> byDevice,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('$_deviceStatsPrefix$date', jsonEncode(byDevice));
+  }
+
+  Future<void> _clearAllDeviceDailyStats() async {
+    final prefs = await SharedPreferences.getInstance();
+    final keys = prefs.getKeys().where((k) => k.startsWith(_deviceStatsPrefix)).toList();
+    for (final k in keys) {
+      await prefs.remove(k);
+    }
+  }
+
+  Future<void> _recordLocalDeviceDailyDelta({
+    required String date,
+    required bool isNew,
+    required bool isCorrect,
+  }) async {
+    final devId = cloud.deviceId.isNotEmpty ? cloud.deviceId : 'local';
+    final byDevice = await loadDeviceDailyStats(date);
+    final cur = byDevice[devId] ??
+        {'new_count': 0, 'review_count': 0, 'correct_count': 0, 'study_seconds': 0};
+    cur['new_count'] = (cur['new_count'] ?? 0) + (isNew ? 1 : 0);
+    cur['review_count'] = (cur['review_count'] ?? 0) + (isNew ? 0 : 1);
+    cur['correct_count'] = (cur['correct_count'] ?? 0) + (isCorrect ? 1 : 0);
+    cur['study_seconds'] = (cur['study_seconds'] ?? 0) + 8;
+    byDevice[devId] = cur;
+    await _saveDeviceDailyStats(date, byDevice);
+  }
+
+  /// Conflict-free CRDT-style G-Counter merge across devices for a single day's stats.
+  /// Each device tracks its own monotonically increasing counters; total is the sum across devices.
+  Future<Map<String, int>> mergeDeviceDailyStats(
+    String date,
+    Map<String, dynamic>? remoteByDevice,
+  ) async {
+    final merged = await loadDeviceDailyStats(date);
+    if (remoteByDevice != null) {
+      remoteByDevice.forEach((devId, rawVal) {
+        if (rawVal is! Map) return;
+        final id = devId.toString();
+        final cur = merged[id] ??
+            {'new_count': 0, 'review_count': 0, 'correct_count': 0, 'study_seconds': 0};
+        for (final field in const [
+          'new_count',
+          'review_count',
+          'correct_count',
+          'study_seconds',
+        ]) {
+          final remoteNum = (rawVal[field] as num?)?.toInt() ?? 0;
+          cur[field] = math.max(cur[field] ?? 0, remoteNum);
+        }
+        merged[id] = cur;
+      });
+      await _saveDeviceDailyStats(date, merged);
+    }
+
+    int sumNew = 0;
+    int sumReview = 0;
+    int sumCorrect = 0;
+    int sumSeconds = 0;
+    for (final entry in merged.values) {
+      sumNew += entry['new_count'] ?? 0;
+      sumReview += entry['review_count'] ?? 0;
+      sumCorrect += entry['correct_count'] ?? 0;
+      sumSeconds += entry['study_seconds'] ?? 0;
+    }
+    return {
+      'new_count': sumNew,
+      'review_count': sumReview,
+      'correct_count': sumCorrect,
+      'study_seconds': sumSeconds,
+    };
+  }
+
+  Future<void> applyRemoteReset(int resetAtMs) async {
+    await database.resetProgress();
+    await clearSavedSession();
+    await _clearAllDeviceDailyStats();
+    _lastResetAtMs = resetAtMs;
+    _resetDirty = false;
+    _studyDirty = false;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('last_reset_at_ms', _lastResetAtMs);
+    await prefs.setBool('reset_dirty', false);
+  }
+
+  /// Applies pulled remote settings without marking local settings dirty.
+  Future<void> applySyncedSettings(
+    Map<String, dynamic> payload,
+    int remoteUpdatedAt,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final bookId = payload['active_book_id']?.toString();
+    if (bookId != null && bookId.isNotEmpty) {
+      _activeBookId = bookId;
+      await prefs.setString('active_book_id', _activeBookId);
+    }
+
+    if (payload.containsKey('mix_book_ids') && payload['mix_book_ids'] is List) {
+      final rawIds = (payload['mix_book_ids'] as List)
+          .map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      final nonVirtual =
+          _wordbooks.where((b) => !b.isVirtual).map((b) => b.id).toSet();
+      if (nonVirtual.isNotEmpty) {
+        final cleaned = rawIds.where(nonVirtual.contains).toSet().toList();
+        _mixBookIds = (cleaned.length >= nonVirtual.length) ? const [] : cleaned;
+      } else {
+        _mixBookIds = rawIds;
+      }
+      await prefs.setStringList('mix_book_ids', _mixBookIds);
+    }
+
+    final accent = payload['accent_id']?.toString();
+    if (accent != null && accent.isNotEmpty) {
+      _accentId = accent;
+      await audio.setAccent(accent);
+      await prefs.setString('accent_id', accent);
+    }
+
+    final rate = (payload['speech_rate'] as num?)?.toDouble();
+    if (rate != null) {
+      _speechRate = rate.clamp(0.32, 0.72);
+      await audio.setSpeechRate(_speechRate);
+      await prefs.setDouble('speech_rate', _speechRate);
+    }
+
+    final newGoal = (payload['daily_new_goal'] as num?)?.toInt();
+    if (newGoal != null) {
+      _dailyNewGoal = newGoal.clamp(5, 200);
+      await prefs.setInt('daily_new_goal', _dailyNewGoal);
+    }
+
+    final reviewCap = (payload['daily_review_cap'] as num?)?.toInt();
+    if (reviewCap != null) {
+      _dailyReviewCap = reviewCap.clamp(10, 500);
+      await prefs.setInt('daily_review_cap', _dailyReviewCap);
+    }
+
+    if (payload['auto_play_audio'] is bool) {
+      _autoPlayAudio = payload['auto_play_audio'] as bool;
+      await prefs.setBool('auto_play_audio', _autoPlayAudio);
+    }
+
+    if (payload['prefer_offline_tts'] is bool) {
+      _preferOfflineTts = payload['prefer_offline_tts'] as bool;
+      await audio.setPreferOfflineTts(_preferOfflineTts);
+      await prefs.setBool('prefer_offline_tts', _preferOfflineTts);
+    }
+
+    final gModel = payload['google_model']?.toString();
+    if (gModel != null && gModel.isNotEmpty) {
+      _googleModel = gModel;
+      await prefs.setString('gcloud_tts_model', _googleModel);
+    }
+
+    final gVoice = payload['google_voice']?.toString();
+    if (gVoice != null) {
+      _googleVoice = gVoice;
+      await prefs.setString('gcloud_tts_voice', _googleVoice);
+    }
+
+    audio.setGoogleConfig(
+      key: _googleKey,
+      modelId: _googleModel,
+      voiceName: _googleVoice,
+      proxyUrl: _proxyUrl,
+    );
+
+    _settingsUpdatedAt = remoteUpdatedAt;
+    _settingsDirty = false;
+    await prefs.setInt('settings_updated_at', _settingsUpdatedAt);
+    await prefs.setBool('settings_dirty', false);
   }
 
   Future<void> refresh() async {
@@ -136,6 +474,7 @@ class AppState extends ChangeNotifier {
     await prefs.setStringList('mix_book_ids', _mixBookIds);
     await clearSavedSession();
     await refresh();
+    await _markSettingsDirty();
   }
 
   Future<void> setActiveBook(String bookId) async {
@@ -143,6 +482,7 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('active_book_id', bookId);
     notifyListeners();
+    await _markSettingsDirty();
   }
 
   Future<void> setAccent(String accentId) async {
@@ -151,6 +491,7 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('accent_id', accentId);
     notifyListeners();
+    await _markSettingsDirty();
   }
 
   Future<void> setSpeechRate(double rate) async {
@@ -159,6 +500,7 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble('speech_rate', _speechRate);
     notifyListeners();
+    await _markSettingsDirty();
   }
 
   Future<void> setGoals({required int dailyNew, required int dailyReviewCap}) async {
@@ -171,6 +513,7 @@ class AppState extends ChangeNotifier {
     await _reconcileSessionWithGoals();
     await LauncherIconService.syncGoldIcon(hasStreakMedal);
     notifyListeners();
+    await _markSettingsDirty();
   }
 
   Future<void> _reconcileSessionWithGoals() async {
@@ -248,6 +591,7 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('auto_play_audio', value);
     notifyListeners();
+    await _markSettingsDirty();
   }
 
   Future<void> setPreferOfflineTts(bool value) async {
@@ -256,6 +600,7 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('prefer_offline_tts', value);
     notifyListeners();
+    await _markSettingsDirty();
   }
 
   Future<void> setGoogleVoice(String voiceName) async {
@@ -269,6 +614,7 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('gcloud_tts_voice', _googleVoice);
     notifyListeners();
+    await _markSettingsDirty();
   }
 
   Future<void> setGoogleConfig({
@@ -276,6 +622,7 @@ class AppState extends ChangeNotifier {
     required String modelId,
     String? voiceName,
     required String proxyUrl,
+    bool fromSync = false,
   }) async {
     _googleKey = key.trim();
     _googleModel =
@@ -294,6 +641,10 @@ class AppState extends ChangeNotifier {
     await prefs.setString('gcloud_tts_voice', _googleVoice);
     await prefs.setString('gcloud_tts_proxy', _proxyUrl);
     notifyListeners();
+    if (!fromSync) {
+      _ttsKeyDirty = true;
+      await _markSettingsDirty();
+    }
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
@@ -341,6 +692,8 @@ class AppState extends ChangeNotifier {
   List<String> get savedSessionIds => _savedSessionIds;
   String _savedSessionDate = '';
   String _savedSessionBookKey = '';
+  int _savedSessionUpdatedAt = 0;
+  int get savedSessionUpdatedAt => _savedSessionUpdatedAt;
 
   void notifyCloudChanged() => notifyListeners();
 
@@ -356,23 +709,37 @@ class AppState extends ChangeNotifier {
     _savedSessionDate = prefs.getString('active_session_date') ?? '';
     _savedSessionBookKey = prefs.getString('active_session_book_key') ?? '';
     _savedSessionIds = prefs.getStringList('active_session_queue_ids') ?? const [];
+    _savedSessionUpdatedAt = prefs.getInt('active_session_updated_at') ?? 0;
   }
 
-  Future<void> saveSessionQueue(String wordbookId, List<String> wordIds) async {
+  Future<void> saveSessionQueue(
+    String wordbookId,
+    List<String> wordIds, {
+    bool fromSync = false,
+    int? updatedAtMs,
+  }) async {
     final today = _todaySessionDate();
     final key = _sessionBookKey(wordbookId);
+    final ts = updatedAtMs ?? DateTime.now().millisecondsSinceEpoch;
     _savedSessionDate = today;
     _savedSessionBookKey = key;
     _savedSessionIds = List<String>.from(wordIds);
+    _savedSessionUpdatedAt = ts;
     final prefs = await SharedPreferences.getInstance();
     if (wordIds.isEmpty) {
       await prefs.remove('active_session_date');
       await prefs.remove('active_session_book_key');
       await prefs.remove('active_session_queue_ids');
+      await prefs.setInt('active_session_updated_at', ts);
     } else {
       await prefs.setString('active_session_date', today);
       await prefs.setString('active_session_book_key', key);
       await prefs.setStringList('active_session_queue_ids', _savedSessionIds);
+      await prefs.setInt('active_session_updated_at', ts);
+    }
+    if (!fromSync) {
+      _studyDirty = true;
+      triggerSync();
     }
   }
 
@@ -380,10 +747,12 @@ class AppState extends ChangeNotifier {
     _savedSessionDate = '';
     _savedSessionBookKey = '';
     _savedSessionIds = const [];
+    _savedSessionUpdatedAt = 0;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('active_session_date');
     await prefs.remove('active_session_book_key');
     await prefs.remove('active_session_queue_ids');
+    await prefs.remove('active_session_updated_at');
   }
 
   Future<List<WordEntry>> buildOrResumeQueue({
@@ -420,18 +789,35 @@ class AppState extends ChangeNotifier {
   }
 
   Future<FsrsCard> submitReview(WordEntry word, FsrsRating rating) async {
+    final isNew = word.card == null || word.card!.reps == 0;
+    final isCorrect = rating.value >= FsrsRating.good.value;
     final card = await database.recordReview(
       word: word,
       rating: rating,
       engine: fsrs,
     );
+    await _recordLocalDeviceDailyDelta(
+      date: GlobalMeowDatabase.todayKey(),
+      isNew: isNew,
+      isCorrect: isCorrect,
+    );
     await refresh();
+    _studyDirty = true;
+    triggerSync();
     return card;
   }
 
   Future<void> resetAllProgress() async {
     await database.resetProgress();
     await clearSavedSession();
+    await _clearAllDeviceDailyStats();
+    _lastResetAtMs = DateTime.now().millisecondsSinceEpoch;
+    _resetDirty = true;
+    _studyDirty = false;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('last_reset_at_ms', _lastResetAtMs);
+    await prefs.setBool('reset_dirty', true);
     await refresh();
+    triggerSync(immediate: true);
   }
 }

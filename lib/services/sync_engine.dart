@@ -14,42 +14,248 @@ class SyncSummary {
   });
 }
 
-/// Extensible namespace-based bidirectional sync engine (vocab + settings + optional encrypted TTS keys).
-/// Ready for future `reading.*`, `listening.*`, `speaking.*`, `video.*` and multi-language packs.
+/// Extensible namespace-based bidirectional sync engine (vocab + settings + encrypted TTS keys).
+/// Implements ISSH-grade conflict resolution:
+/// - Pull-first with strict pullCursor advancement (never skips concurrent changes)
+/// - Progress reset tombstone (prevents deleted/reset progress from resurrecting)
+/// - CRDT G-Counter per-device daily_stats merge (no lost counts when studying offline on 2 devices)
+/// - Active session deduplication (strips words already reviewed today on any device)
+/// - Settings LWW by settings_updated_at (fresh devices never overwrite custom mixed wordbooks)
 class SyncEngine {
-  static Future<SyncSummary> syncNow(AppState state) async {
+  static Future<SyncSummary> syncNow(
+    AppState state, {
+    bool forceFullPush = false,
+  }) async {
     final cloud = state.cloud;
     if (!cloud.isLoggedIn) {
       throw Exception('请先登录账号后再同步');
     }
 
-    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final now = DateTime.now();
+    final nowMs = now.millisecondsSinceEpoch;
+    final todayKey = GlobalMeowDatabase.todayKey(now);
+    final todayStartMs = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+
+    // ==================== 1. PULL FIRST ====================
+    int pulledCount = 0;
+    int pullCursor = cloud.syncCursor;
+    bool hasMore = true;
+    final allPulled = <Map<String, dynamic>>[];
+
+    while (hasMore) {
+      final res = await cloud.pullSync(pullCursor, limit: 500);
+      final list = ((res['changes'] as List?) ?? const []).whereType<Map>();
+      for (final raw in list) {
+        allPulled.add(raw.cast<String, dynamic>());
+      }
+      pullCursor = (res['cursor'] as num?)?.toInt() ?? pullCursor;
+      hasMore = res['has_more'] == true;
+    }
+
+    // Pass 1: Process reset tombstones first so older cards/stats in the same batch are ignored.
+    int maxRemoteResetAt = 0;
+    for (final raw in allPulled) {
+      if (raw['deleted'] == true) continue;
+      if ((raw['namespace'] ?? '').toString() == 'vocab.reset_tombstone') {
+        final payload = (raw['payload'] as Map?)?.cast<String, dynamic>() ?? const {};
+        final ts = (payload['reset_at'] as num?)?.toInt() ??
+            (raw['updated_at'] as num?)?.toInt() ??
+            0;
+        if (ts > maxRemoteResetAt) maxRemoteResetAt = ts;
+      }
+    }
+    if (maxRemoteResetAt > state.lastResetAtMs) {
+      await state.applyRemoteReset(maxRemoteResetAt);
+      pulledCount++;
+    }
+    final effectiveResetAt = state.lastResetAtMs;
+
+    // Pass 2: Apply cards, CRDT daily_stats, settings, TTS keys, and capture latest session.
+    Map<String, dynamic>? latestSettingsPayload;
+    int latestSettingsUpdatedAt = 0;
+
+    Map<String, dynamic>? latestSessionPayload;
+    int latestSessionUpdatedAt = 0;
+    bool cardsPulled = false;
+
+    for (final raw in allPulled) {
+      final ns = (raw['namespace'] ?? '').toString();
+      final deleted = raw['deleted'] == true;
+      final payload =
+          (raw['payload'] as Map?)?.cast<String, dynamic>() ?? const {};
+      final recUpdatedAt = (raw['updated_at'] as num?)?.toInt() ?? 0;
+      if (deleted) continue;
+
+      switch (ns) {
+        case 'vocab.fsrs_cards':
+          final cardReviewedAt = (payload['last_reviewed_at'] as num?)?.toInt() ?? recUpdatedAt;
+          if (effectiveResetAt > 0 && cardReviewedAt <= effectiveResetAt) {
+            break;
+          }
+          await state.database.applySyncedCard(payload);
+          cardsPulled = true;
+          pulledCount++;
+          break;
+
+        case 'vocab.daily_stats':
+          if (effectiveResetAt > 0 && recUpdatedAt > 0 && recUpdatedAt <= effectiveResetAt) {
+            break;
+          }
+          final date = (payload['date'] ?? '').toString();
+          if (date.isEmpty) break;
+          final remoteByDevice =
+              (payload['by_device'] as Map?)?.cast<String, dynamic>();
+          final summed = await state.mergeDeviceDailyStats(date, remoteByDevice);
+          final mergedPayload = <String, dynamic>{
+            'date': date,
+            'new_count': math.max(
+              (payload['new_count'] as num?)?.toInt() ?? 0,
+              summed['new_count'] ?? 0,
+            ),
+            'review_count': math.max(
+              (payload['review_count'] as num?)?.toInt() ?? 0,
+              summed['review_count'] ?? 0,
+            ),
+            'correct_count': math.max(
+              (payload['correct_count'] as num?)?.toInt() ?? 0,
+              summed['correct_count'] ?? 0,
+            ),
+            'study_seconds': math.max(
+              (payload['study_seconds'] as num?)?.toInt() ?? 0,
+              summed['study_seconds'] ?? 0,
+            ),
+          };
+          await state.database.applySyncedDailyStats(mergedPayload);
+          pulledCount++;
+          break;
+
+        case 'vocab.active_session':
+          if ((payload['date'] ?? '').toString() == todayKey) {
+            final ts = (payload['session_updated_at'] as num?)?.toInt() ?? recUpdatedAt;
+            if (effectiveResetAt > 0 && ts <= effectiveResetAt) break;
+            if (ts >= latestSessionUpdatedAt) {
+              latestSessionUpdatedAt = ts;
+              latestSessionPayload = payload;
+            }
+          }
+          break;
+
+        case 'secrets.tts_keys':
+          final apiKey = (payload['api_key'] ?? '').toString();
+          if (apiKey.isNotEmpty) {
+            await state.setGoogleConfig(
+              key: apiKey,
+              modelId: (payload['model_id'] ?? state.googleModel).toString(),
+              voiceName: (payload['voice'] ?? state.googleVoice).toString(),
+              proxyUrl: (payload['proxy_url'] ?? state.proxyUrl).toString(),
+              fromSync: true,
+            );
+            pulledCount++;
+          }
+          break;
+
+        case 'profile.settings':
+          final remoteTs =
+              (payload['settings_updated_at'] as num?)?.toInt() ?? recUpdatedAt;
+          if (remoteTs >= latestSettingsUpdatedAt) {
+            latestSettingsUpdatedAt = remoteTs;
+            latestSettingsPayload = payload;
+          }
+          pulledCount++;
+          break;
+      }
+    }
+
+    // Apply newest pulled settings if newer than local edits (or untouched locally).
+    if (latestSettingsPayload != null &&
+        (state.settingsUpdatedAt == 0 ||
+            latestSettingsUpdatedAt > state.settingsUpdatedAt)) {
+      await state.applySyncedSettings(
+        latestSettingsPayload,
+        latestSettingsUpdatedAt > 0 ? latestSettingsUpdatedAt : nowMs,
+      );
+    }
+
+    // Smart active_session merge: always strip words already reviewed today on any device.
+    if (latestSessionPayload != null || (cardsPulled && state.hasPendingSession)) {
+      final reviewedToday = await state.database.getWordIdsReviewedSince(todayStartMs);
+      if (latestSessionPayload != null &&
+          latestSessionUpdatedAt >= state.savedSessionUpdatedAt) {
+        final wb = (latestSessionPayload['wordbook_id'] ?? state.activeBookId).toString();
+        final rawIds = ((latestSessionPayload['word_ids'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .where((id) => id.isNotEmpty && !reviewedToday.contains(id))
+            .toList();
+        await state.saveSessionQueue(
+          wb,
+          rawIds,
+          fromSync: true,
+          updatedAtMs: latestSessionUpdatedAt > 0 ? latestSessionUpdatedAt : nowMs,
+        );
+        pulledCount++;
+      } else if (cardsPulled && state.hasPendingSession) {
+        final filtered = state.savedSessionIds
+            .where((id) => !reviewedToday.contains(id))
+            .toList();
+        if (filtered.length != state.savedSessionIds.length) {
+          await state.saveSessionQueue(
+            state.activeBookId,
+            filtered,
+            fromSync: true,
+            updatedAtMs: state.savedSessionUpdatedAt,
+          );
+        }
+      }
+    }
+
+    // Advance syncCursor strictly to pullCursor so concurrent writes are never skipped.
+    await cloud.updateSyncCursor(pullCursor);
+
+    // ==================== 2. PUSH DIRTY / INITIAL CHANGES ====================
+    final isInitialPush = forceFullPush || cloud.lastPushAtMs == 0;
     final changes = <Map<String, dynamic>>[];
 
-    // 1. Settings
-    changes.add({
-      'namespace': 'profile.settings',
-      'lang_code': 'global',
-      'entity_id': 'app_settings',
-      'updated_at': nowMs,
-      'deleted': false,
-      'schema_version': 1,
-      'payload': {
-        'active_book_id': state.activeBookId,
-        'mix_book_ids': state.mixBookIds,
-        'accent_id': state.accentId,
-        'speech_rate': state.speechRate,
-        'daily_new_goal': state.dailyNewGoal,
-        'daily_review_cap': state.dailyReviewCap,
-        'auto_play_audio': state.autoPlayAudio,
-        'prefer_offline_tts': state.preferOfflineTts,
-        'google_model': state.googleModel,
-        'google_voice': state.googleVoice,
-      },
-    });
+    // 2a. Reset tombstone
+    if (state.resetDirty || (isInitialPush && state.lastResetAtMs > 0)) {
+      changes.add({
+        'namespace': 'vocab.reset_tombstone',
+        'lang_code': 'en',
+        'entity_id': 'progress_reset',
+        'updated_at': state.lastResetAtMs,
+        'deleted': false,
+        'schema_version': 1,
+        'payload': {'reset_at': state.lastResetAtMs},
+      });
+    }
 
-    // 2. Optional encrypted TTS key sync (only if user opted in)
-    if (cloud.syncTtsKey && state.hasGoogleKey) {
+    // 2b. Settings (only push when locally modified, or initial push when user has local edits)
+    if (state.settingsDirty || (isInitialPush && state.settingsUpdatedAt > 0)) {
+      final ts = state.settingsUpdatedAt > 0 ? state.settingsUpdatedAt : nowMs;
+      changes.add({
+        'namespace': 'profile.settings',
+        'lang_code': 'global',
+        'entity_id': 'app_settings',
+        'updated_at': ts,
+        'deleted': false,
+        'schema_version': 1,
+        'payload': {
+          'settings_updated_at': ts,
+          'active_book_id': state.activeBookId,
+          'mix_book_ids': state.mixBookIds,
+          'accent_id': state.accentId,
+          'speech_rate': state.speechRate,
+          'daily_new_goal': state.dailyNewGoal,
+          'daily_review_cap': state.dailyReviewCap,
+          'auto_play_audio': state.autoPlayAudio,
+          'prefer_offline_tts': state.preferOfflineTts,
+          'google_model': state.googleModel,
+          'google_voice': state.googleVoice,
+        },
+      });
+    }
+
+    // 2c. Encrypted TTS key (always synced automatically when configured)
+    if (state.hasGoogleKey && (state.ttsKeyDirty || isInitialPush)) {
       changes.add({
         'namespace': 'secrets.tts_keys',
         'lang_code': 'global',
@@ -66,138 +272,93 @@ class SyncEngine {
       });
     }
 
-    // 3. FSRS cards
-    final cards = await state.database.getAllCardsForSync();
-    for (final c in cards) {
-      final wid = (c['word_id'] ?? '').toString();
-      if (wid.isEmpty) continue;
-      changes.add({
-        'namespace': 'vocab.fsrs_cards',
-        'lang_code': 'en',
-        'entity_id': wid,
-        'updated_at': (c['last_reviewed_at'] as int?) ?? nowMs,
-        'deleted': false,
-        'schema_version': 1,
-        'payload': Map<String, dynamic>.from(c),
-      });
-    }
-
-    // 4. Daily stats (includes streak_days for leaderboard)
-    final streakDays = state.summary?.streakDays ?? 0;
-    final stats = await state.database.getAllDailyStatsForSync();
-    for (final s in stats) {
-      final date = (s['date'] ?? '').toString();
-      if (date.isEmpty) continue;
-      changes.add({
-        'namespace': 'vocab.daily_stats',
-        'lang_code': 'en',
-        'entity_id': date,
-        'updated_at': nowMs,
-        'deleted': false,
-        'schema_version': 1,
-        'payload': {
-          'date': date,
-          'new_count': s['new_count'] ?? 0,
-          'review_count': s['review_count'] ?? 0,
-          'correct_count': s['correct_count'] ?? 0,
-          'study_seconds': s['study_seconds'] ?? 0,
-          'streak_days': streakDays,
-        },
-      });
-    }
-
-    // 5. Today's active session queue (phone half-done -> tablet resume)
-    final todayKey = GlobalMeowDatabase.todayKey(DateTime.now());
-    if (state.hasPendingSession) {
-      changes.add({
-        'namespace': 'vocab.active_session',
-        'lang_code': 'en',
-        'entity_id': todayKey,
-        'updated_at': nowMs,
-        'deleted': false,
-        'schema_version': 1,
-        'payload': {
-          'date': todayKey,
-          'wordbook_id': state.activeBookId,
-          'word_ids': state.savedSessionIds,
-        },
-      });
-    }
-
-    // Push in chunks of 500
-    int totalPushed = 0;
-    int latestCursor = cloud.syncCursor;
-    for (var i = 0; i < changes.length; i += 500) {
-      final chunk = changes.sublist(i, math.min(i + 500, changes.length));
-      final res = await cloud.pushSync(chunk);
-      totalPushed += (res['accepted'] as num?)?.toInt() ?? 0;
-      final c = (res['cursor'] as num?)?.toInt() ?? latestCursor;
-      if (c > latestCursor) latestCursor = c;
-    }
-
-    // Pull incremental changes from cursor
-    int pulledCount = 0;
-    int pullCursor = cloud.syncCursor;
-    bool hasMore = true;
-    while (hasMore) {
-      final res = await cloud.pullSync(pullCursor, limit: 500);
-      final list = ((res['changes'] as List?) ?? const []).whereType<Map>();
-      for (final raw in list) {
-        final ns = (raw['namespace'] ?? '').toString();
-        final deleted = raw['deleted'] == true;
-        final payload = (raw['payload'] as Map?)?.cast<String, dynamic>() ?? const {};
-        if (deleted) continue;
-
-        switch (ns) {
-          case 'vocab.fsrs_cards':
-            await state.database.applySyncedCard(payload);
-            pulledCount++;
-            break;
-          case 'vocab.daily_stats':
-            await state.database.applySyncedDailyStats(payload);
-            pulledCount++;
-            break;
-          case 'vocab.active_session':
-            if ((payload['date'] ?? '').toString() == todayKey) {
-              final wb = (payload['wordbook_id'] ?? state.activeBookId).toString();
-              final ids = ((payload['word_ids'] as List?) ?? const [])
-                  .map((e) => e.toString())
-                  .toList();
-              if (ids.isNotEmpty) {
-                await state.saveSessionQueue(wb, ids);
-                pulledCount++;
-              }
-            }
-            break;
-          case 'secrets.tts_keys':
-            if (cloud.syncTtsKey) {
-              final apiKey = (payload['api_key'] ?? '').toString();
-              if (apiKey.isNotEmpty) {
-                await state.setGoogleConfig(
-                  key: apiKey,
-                  modelId: (payload['model_id'] ?? state.googleModel).toString(),
-                  voiceName: (payload['voice'] ?? state.googleVoice).toString(),
-                  proxyUrl: (payload['proxy_url'] ?? state.proxyUrl).toString(),
-                );
-                pulledCount++;
-              }
-            }
-            break;
-          case 'profile.settings':
-            final accent = payload['accent_id']?.toString();
-            if (accent != null && accent.isNotEmpty) await state.setAccent(accent);
-            final rate = (payload['speech_rate'] as num?)?.toDouble();
-            if (rate != null) await state.setSpeechRate(rate);
-            pulledCount++;
-            break;
-        }
+    // 2d. FSRS cards + CRDT daily_stats + active_session
+    if (isInitialPush || state.studyDirty) {
+      final sinceMs =
+          isInitialPush ? 0 : math.max(0, cloud.lastPushAtMs - 5000);
+      final cards = await state.database.getCardsModifiedSince(sinceMs);
+      for (final c in cards) {
+        final wid = (c['word_id'] ?? '').toString();
+        if (wid.isEmpty) continue;
+        changes.add({
+          'namespace': 'vocab.fsrs_cards',
+          'lang_code': 'en',
+          'entity_id': wid,
+          'updated_at': (c['last_reviewed_at'] as int?) ?? nowMs,
+          'deleted': false,
+          'schema_version': 1,
+          'payload': Map<String, dynamic>.from(c),
+        });
       }
-      pullCursor = (res['cursor'] as num?)?.toInt() ?? pullCursor;
-      hasMore = res['has_more'] == true;
+
+      final streakDays = state.summary?.streakDays ?? 0;
+      final stats = isInitialPush
+          ? await state.database.getAllDailyStatsForSync()
+          : await state.database.getDailyStatRowForDate(todayKey);
+      for (final s in stats) {
+        final date = (s['date'] ?? '').toString();
+        if (date.isEmpty) continue;
+        final byDevice = await state.loadDeviceDailyStats(date);
+        changes.add({
+          'namespace': 'vocab.daily_stats',
+          'lang_code': 'en',
+          'entity_id': date,
+          'updated_at': nowMs,
+          'deleted': false,
+          'schema_version': 1,
+          'payload': {
+            'date': date,
+            'new_count': s['new_count'] ?? 0,
+            'review_count': s['review_count'] ?? 0,
+            'correct_count': s['correct_count'] ?? 0,
+            'study_seconds': s['study_seconds'] ?? 0,
+            'streak_days': streakDays,
+            if (byDevice.isNotEmpty) 'by_device': byDevice,
+          },
+        });
+      }
+
+      if (state.hasPendingSession) {
+        changes.add({
+          'namespace': 'vocab.active_session',
+          'lang_code': 'en',
+          'entity_id': todayKey,
+          'updated_at': state.savedSessionUpdatedAt > 0
+              ? state.savedSessionUpdatedAt
+              : nowMs,
+          'deleted': false,
+          'schema_version': 1,
+          'payload': {
+            'date': todayKey,
+            'session_updated_at': state.savedSessionUpdatedAt > 0
+                ? state.savedSessionUpdatedAt
+                : nowMs,
+            'wordbook_id': state.activeBookId,
+            'word_ids': state.savedSessionIds,
+          },
+        });
+      }
     }
 
-    await cloud.updateSyncCursor(math.max(latestCursor, pullCursor));
-    await state.refresh();
+    int totalPushed = 0;
+    if (changes.isNotEmpty) {
+      for (var i = 0; i < changes.length; i += 500) {
+        final chunk = changes.sublist(i, math.min(i + 500, changes.length));
+        final res = await cloud.pushSync(chunk);
+        totalPushed += (res['accepted'] as num?)?.toInt() ?? 0;
+      }
+      await cloud.updateLastPushAt(nowMs);
+      await state.markSyncedAfterPush();
+    } else if (isInitialPush) {
+      await cloud.updateLastPushAt(nowMs);
+    }
+
+    if (pulledCount > 0) {
+      await state.refresh();
+    } else {
+      state.notifyCloudChanged();
+    }
+
     return SyncSummary(
       pushed: totalPushed,
       pulled: pulledCount,
