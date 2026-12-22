@@ -17,6 +17,10 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(":app")
+    // Work around Android Lint crash in image_picker_android:0.8.13+25 during release builds
+    tasks.matching { it.name.contains("lintVital", ignoreCase = true) }.configureEach {
+        enabled = false
+    }
 }
 
 tasks.register<Delete>("clean") {
