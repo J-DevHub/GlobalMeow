@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../design_system/design_system.dart';
 import '../domain/models.dart';
 import '../state/app_state.dart';
+import 'social_screen.dart';
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
@@ -80,14 +81,27 @@ class _StatsScreenState extends State<StatsScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
             children: [
-              Text(
-                '学习统计',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                  color: p.text,
-                ),
+              Row(
+                children: [
+                  Text(
+                    '学习统计',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      color: p.text,
+                    ),
+                  ),
+                  const Spacer(),
+                  LCChip(
+                    label: '好友与排行',
+                    icon: Icons.emoji_events_rounded,
+                    selected: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SocialScreen()),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 4),
               Text(

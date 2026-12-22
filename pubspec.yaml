@@ -2,7 +2,7 @@ name: globalmeow
 description: "Open-source, local-first language learning app with multi-accent audio and FSRS spaced repetition."
 publish_to: 'none'
 
-version: 0.0.13+13
+version: 0.0.14+14
 
 environment:
   sdk: ^3.14.0
@@ -23,6 +23,7 @@ dependencies:
   audioplayers: ^6.4.0
   path_provider: ^2.1.5
   crypto: ^3.0.6
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:

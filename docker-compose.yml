@@ -1,0 +1,39 @@
+services:
+  globalmeow-server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: globalmeow-server
+    restart: unless-stopped
+    ports:
+      - "${GM_PORT:-8080}:8080"
+    environment:
+      - GM_LISTEN_ADDR=:8080
+      - GM_DATA_DIR=/data
+      - GM_MASTER_KEY=${GM_MASTER_KEY:-change-me-to-a-strong-32-byte-secret-key}
+      - GM_JWT_SECRET=${GM_JWT_SECRET:-change-me-to-another-strong-secret-key}
+      - GM_BACKUP_PASSPHRASE=${GM_BACKUP_PASSPHRASE:-}
+      - GM_ADMIN_EMAIL=${GM_ADMIN_EMAIL:-admin@globalmeow.local}
+      - GM_ADMIN_PASSWORD=${GM_ADMIN_PASSWORD:-admin123456}
+      - GM_CORS_ORIGIN=${GM_CORS_ORIGIN:-*}
+      - GM_REG_ENABLED=${GM_REG_ENABLED:-true}
+      - GM_REG_IP_DAILY_LIMIT=${GM_REG_IP_DAILY_LIMIT:-3}
+      - GM_TURNSTILE_SECRET=${GM_TURNSTILE_SECRET:-}
+      # SMTP primary (presets: qq | 163 | 126 | gmail | resend | custom)
+      - GM_SMTP_PROVIDER=${GM_SMTP_PROVIDER:-qq}
+      - GM_SMTP_HOST=${GM_SMTP_HOST:-}
+      - GM_SMTP_PORT=${GM_SMTP_PORT:-465}
+      - GM_SMTP_USER=${GM_SMTP_USER:-}
+      - GM_SMTP_PASS=${GM_SMTP_PASS:-}
+      - GM_SMTP_FROM=${GM_SMTP_FROM:-}
+      - GM_SMTP_TLS=${GM_SMTP_TLS:-ssl}
+      # Optional fallback SMTP provider
+      - GM_SMTP_FALLBACK_PROVIDER=${GM_SMTP_FALLBACK_PROVIDER:-}
+      - GM_SMTP_FALLBACK_HOST=${GM_SMTP_FALLBACK_HOST:-}
+      - GM_SMTP_FALLBACK_PORT=${GM_SMTP_FALLBACK_PORT:-465}
+      - GM_SMTP_FALLBACK_USER=${GM_SMTP_FALLBACK_USER:-}
+      - GM_SMTP_FALLBACK_PASS=${GM_SMTP_FALLBACK_PASS:-}
+      - GM_SMTP_FALLBACK_FROM=${GM_SMTP_FALLBACK_FROM:-}
+      - GM_SMTP_FALLBACK_TLS=${GM_SMTP_FALLBACK_TLS:-ssl}
+    volumes:
+      - ./globalmeow-data:/data

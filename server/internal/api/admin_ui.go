@@ -1,0 +1,272 @@
+package api
+
+import "net/http"
+
+func (s *Server) handleAdminPage(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write([]byte(adminHTML))
+}
+
+const adminHTML = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>歪果喵 GlobalMeow · Admin 管理后台</title>
+<style>
+  :root{--bg:#f5f7fb;--card:#fff;--text:#182033;--muted:#6b7280;--primary:#4f46e5;--danger:#dc2626;--ok:#16a34a;--border:#e5e7eb}
+  *{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  .wrap{max-width:1080px;margin:0 auto;padding:20px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:0 4px 18px rgba(15,23,42,.04)}
+  h1,h2,h3{margin:0 0 12px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select,textarea{padding:9px 12px;border:1px solid var(--border);border-radius:10px;font-size:14px;outline:none}
+  input:focus,select:focus{border-color:var(--primary)}
+  button{padding:9px 14px;border:none;border-radius:10px;background:var(--primary);color:#fff;font-weight:600;cursor:pointer}
+  button.sec{background:#eef2ff;color:var(--primary)}button.danger{background:var(--danger)}button.ok{background:var(--ok)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#eef2ff;color:var(--primary)}
+  .badge.vip{background:#fef3c7;color:#b45309}.badge.ban{background:#fee2e2;color:#b91c1c}.badge.ok{background:#dcfce7;color:#15803d}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+  .stat{background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:14px}
+  .stat b{font-size:24px;display:block;margin-top:4px}
+  .tabs button{background:#e5e7eb;color:#111}.tabs button.active{background:var(--primary);color:#fff}
+  pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:10px;overflow:auto;max-height:260px;font-size:12px}
+  .hide{display:none}
+  .muted{color:var(--muted);font-size:12px}
+  img.av{width:32px;height:32px;border-radius:50%;object-fit:cover;background:#e5e7eb}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row" style="justify-content:space-between;margin-bottom:14px">
+    <div><h1 style="margin:0">歪果喵 · Admin 后台</h1><div class="muted" id="verText">GlobalMeow Server</div></div>
+    <button class="sec hide" id="logoutBtn" onclick="logout()">退出登录</button>
+  </div>
+
+  <div class="card" id="loginCard" style="max-width:420px;margin:60px auto">
+    <h2>管理员登录</h2>
+    <div style="display:grid;gap:10px">
+      <input id="loginEmail" placeholder="管理员邮箱" value="admin@globalmeow.local">
+      <input id="loginPass" type="password" placeholder="管理员密码">
+      <button onclick="login()">登录后台</button>
+      <div class="muted" id="loginMsg"></div>
+    </div>
+  </div>
+
+  <div id="app" class="hide">
+    <div class="row tabs" style="margin-bottom:14px">
+      <button class="active" onclick="showTab('overview',this)">总览与升级</button>
+      <button onclick="showTab('users',this)">用户与 VIP</button>
+      <button onclick="showTab('smtp',this)">发信与防刷</button>
+      <button onclick="showTab('backup',this)">加密备份迁移</button>
+      <button onclick="showTab('audit',this)">审计日志</button>
+    </div>
+
+    <div id="tab-overview">
+      <div class="card grid" id="statsGrid"></div>
+      <div class="card">
+        <h3>一键升级服务端（Docker Compose）</h3>
+        <p class="muted" id="agentInfo">正在检测宿主机升级 Agent...</p>
+        <div class="row">
+          <button onclick="triggerUpdate()">一键升级服务端</button>
+          <button class="sec" onclick="loadUpdateStatus()">刷新状态</button>
+        </div>
+        <pre id="updateLog" style="margin-top:12px">暂无升级日志</pre>
+      </div>
+    </div>
+
+    <div id="tab-users" class="hide">
+      <div class="card">
+        <div class="row" style="margin-bottom:12px">
+          <input id="userQ" placeholder="搜索邮箱 / 昵称 / ID" style="flex:1">
+          <select id="userFilter"><option value="all">全部</option><option value="vip">仅 VIP</option><option value="banned">已封禁</option></select>
+          <button onclick="loadUsers()">搜索</button>
+        </div>
+        <div style="overflow:auto">
+          <table><thead><tr><th>头像</th><th>用户</th><th>状态</th><th>VIP 订阅</th><th>操作</th></tr></thead><tbody id="usersBody"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-smtp" class="hide">
+      <div class="card">
+        <h3>注册防刷设置</h3>
+        <div class="row">
+          <label><input type="checkbox" id="regEnabled"> 允许新用户注册</label>
+          <label>单 IP 每日注册上限 <input type="number" id="regLimit" style="width:80px"></label>
+        </div>
+        <div style="margin-top:10px">
+          <div class="muted">额外拦截的临时邮箱域名（逗号分隔）</div>
+          <input id="blockedDomains" style="width:100%;margin-top:4px" placeholder="example.com,spam.net">
+        </div>
+      </div>
+      <div class="card">
+        <h3>主发信通道 SMTP（支持 QQ / 163 / 126 / Gmail / Resend）</h3>
+        <div class="grid">
+          <select id="pProv"><option value="qq">QQ 邮箱 (smtp.qq.com)</option><option value="163">网易 163 (smtp.163.com)</option><option value="126">网易 126 (smtp.126.com)</option><option value="gmail">Gmail (smtp.gmail.com)</option><option value="resend">Resend SMTP</option><option value="custom">自定义</option></select>
+          <input id="pHost" placeholder="SMTP 主机（预设可留空）">
+          <input id="pPort" type="number" placeholder="端口 (465/587)">
+          <input id="pUser" placeholder="发信账号邮箱">
+          <input id="pPass" type="password" placeholder="授权码（留空保留原值）">
+          <input id="pFrom" placeholder="发件地址（可选）">
+        </div>
+        <h3 style="margin-top:16px">备用发信通道（主通道失败自动切换）</h3>
+        <div class="grid">
+          <select id="fProv"><option value="">不启用</option><option value="qq">QQ 邮箱</option><option value="163">网易 163</option><option value="126">网易 126</option><option value="gmail">Gmail</option><option value="resend">Resend SMTP</option><option value="custom">自定义</option></select>
+          <input id="fHost" placeholder="SMTP 主机">
+          <input id="fPort" type="number" placeholder="端口">
+          <input id="fUser" placeholder="备用发信账号">
+          <input id="fPass" type="password" placeholder="备用授权码（留空保留）">
+          <input id="fFrom" placeholder="备用发件地址（可选）">
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button onclick="saveSettings()">保存设置</button>
+          <input id="testMailTo" placeholder="测试收件邮箱">
+          <button class="sec" onclick="testSMTP()">发送测试邮件</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-backup" class="hide">
+      <div class="card">
+        <h3>导出全量加密备份（.gmbak）</h3>
+        <p class="muted">使用 <b>Argon2id + AES-256-GCM</b> 强加密打包全部用户数据库快照与头像缩略图。<b>请务必妥善保存口令，口令不会保存在备份包中，丢失无法破解恢复！</b></p>
+        <div class="row">
+          <input id="expPass" type="password" placeholder="设置备份加密口令（至少 8 位）" style="min-width:260px">
+          <button class="ok" onclick="exportBackup()">一键导出加密备份</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>从加密备份恢复 / 迁移</h3>
+        <div class="row">
+          <input id="impFile" type="file" accept=".gmbak">
+          <input id="impPass" type="password" placeholder="输入导出时的备份口令">
+          <button class="danger" onclick="restoreBackup()">解密并恢复</button>
+        </div>
+        <div class="muted" id="backupMsg" style="margin-top:8px"></div>
+      </div>
+    </div>
+
+    <div id="tab-audit" class="hide">
+      <div class="card"><table><thead><tr><th>时间</th><th>操作</th><th>目标用户</th><th>IP</th><th>详情</th></tr></thead><tbody id="auditBody"></tbody></table></div>
+    </div>
+  </div>
+</div>
+<script>
+let token = localStorage.getItem('gm_admin_token') || '';
+const H = () => ({ 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' });
+async function api(url, opts={}) {
+  const r = await fetch(url, opts);
+  const d = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+  return d;
+}
+function showTab(name, btn){
+  document.querySelectorAll('[id^="tab-"]').forEach(el=>el.classList.add('hide'));
+  document.getElementById('tab-'+name).classList.remove('hide');
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  if(name==='overview'){loadOverview();loadUpdateStatus();}
+  if(name==='users') loadUsers();
+  if(name==='smtp') loadSettings();
+  if(name==='audit') loadAudit();
+}
+async function login(){
+  try{
+    const d = await api('/api/v1/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:loginEmail.value,password:loginPass.value,deviceName:'web-admin'})});
+    if(d.user.role!=='admin') throw new Error('该账号不是管理员');
+    token = d.accessToken; localStorage.setItem('gm_admin_token', token);
+    enter();
+  }catch(e){loginMsg.textContent=e.message;}
+}
+function logout(){localStorage.removeItem('gm_admin_token');token='';location.reload();}
+function enter(){
+  loginCard.classList.add('hide');app.classList.remove('hide');logoutBtn.classList.remove('hide');
+  loadOverview();loadUpdateStatus();
+}
+async function loadOverview(){
+  try{
+    const d = await api('/api/v1/admin/overview',{headers:H()});
+    verText.textContent = 'GlobalMeow Server ' + d.version;
+    statsGrid.innerHTML =
+      '<div class="stat"><span class="muted">总用户</span><b>'+d.totalUsers+'</b></div>'+
+      '<div class="stat"><span class="muted">有效 VIP</span><b>'+d.vipUsers+'</b></div>'+
+      '<div class="stat"><span class="muted">已封禁</span><b>'+d.bannedUsers+'</b></div>'+
+      '<div class="stat"><span class="muted">同步记录数</span><b>'+d.syncRecords+'</b></div>';
+  }catch(e){if(e.message.includes('登录')||e.message.includes('401'))logout();}
+}
+async function loadUpdateStatus(){
+  const d = await api('/api/v1/admin/system/update/status',{headers:H()});
+  agentInfo.textContent = (d.agentOnline ? '✅ 升级 Agent 在线' : '⚠️ 升级 Agent 离线（请在宿主机执行 sudo bash deploy/install-updater.sh）') + ' · 当前版本 ' + d.version + ' · 状态：' + d.status.state;
+  updateLog.textContent = d.log || '暂无升级日志';
+}
+async function triggerUpdate(){
+  if(!confirm('确认拉取最新代码并重建重启 Docker 容器？')) return;
+  try{await api('/api/v1/admin/system/update/trigger',{method:'POST',headers:H()});alert('已触发升级');loadUpdateStatus();}catch(e){alert(e.message);}
+}
+async function loadUsers(){
+  const d = await api('/api/v1/admin/users?q='+encodeURIComponent(userQ.value)+'&filter='+userFilter.value,{headers:H()});
+  usersBody.innerHTML = d.users.map(u=>{
+    const vip = u.subscription?.isVip ? '<span class="badge vip">'+u.subscription.planCode+'</span>' : '<span class="muted">免费</span>';
+    const st = u.status==='active' ? '<span class="badge ok">正常</span>' : '<span class="badge ban">已封禁</span>';
+    const av = u.avatarUrl ? '<img class="av" src="'+u.avatarUrl+'">' : '<span class="muted">-</span>';
+    return '<tr><td>'+av+'</td><td><b>'+u.nickname+'</b><div class="muted">'+u.email+'</div></td><td>'+st+'</td><td>'+vip+'</td><td class="row">'+
+      '<button class="sec" onclick="grantVip(\''+u.id+'\')">+VIP</button>'+
+      '<button class="sec" onclick="delVip(\''+u.id+'\')">删VIP</button>'+
+      '<button class="sec" onclick="toggleBan(\''+u.id+'\','+(u.status==='active')+')">'+(u.status==='active'?'封禁':'解封')+'</button>'+
+      '<button class="danger" onclick="delUser(\''+u.id+'\')">删除</button></td></tr>';
+  }).join('');
+}
+async function grantVip(id){
+  const plan = prompt('输入套餐：vip_monthly / vip_yearly / lifetime','vip_monthly'); if(!plan) return;
+  const days = parseInt(prompt('自定义天数（0=默认）','0')||'0',10);
+  await api('/api/v1/admin/users/'+id+'/subscription',{method:'POST',headers:H(),body:JSON.stringify({planCode:plan,days})});
+  loadUsers();
+}
+async function delVip(id){if(!confirm('确认删除该用户订阅？'))return;await api('/api/v1/admin/users/'+id+'/subscription',{method:'DELETE',headers:H()});loadUsers();}
+async function toggleBan(id,ban){
+  const reason = ban ? (prompt('封禁原因','违规操作')||'') : '';
+  await api('/api/v1/admin/users/'+id+'/ban',{method:'POST',headers:H(),body:JSON.stringify({banned:ban,reason})});
+  loadUsers();
+}
+async function delUser(id){if(!confirm('确认永久删除该用户及其头像与全部同步数据？'))return;await api('/api/v1/admin/users/'+id,{method:'DELETE',headers:H()});loadUsers();}
+async function loadSettings(){
+  const d = await api('/api/v1/admin/settings',{headers:H()});
+  regEnabled.checked=d.regEnabled; regLimit.value=d.regIpDailyLimit; blockedDomains.value=d.blockedEmailDomains;
+  pProv.value=d.smtpPrimary.provider||'qq'; pHost.value=d.smtpPrimary.host||''; pPort.value=d.smtpPrimary.port||465; pUser.value=d.smtpPrimary.user||''; pFrom.value=d.smtpPrimary.from||'';
+  fProv.value=d.smtpFallback.provider||''; fHost.value=d.smtpFallback.host||''; fPort.value=d.smtpFallback.port||465; fUser.value=d.smtpFallback.user||''; fFrom.value=d.smtpFallback.from||'';
+}
+async function saveSettings(){
+  await api('/api/v1/admin/settings',{method:'PUT',headers:H(),body:JSON.stringify({
+    regEnabled:regEnabled.checked, regIpDailyLimit:parseInt(regLimit.value||'3',10), blockedEmailDomains:blockedDomains.value,
+    smtpPrimary:{provider:pProv.value,host:pHost.value,port:parseInt(pPort.value||'465',10),user:pUser.value,pass:pPass.value,from:pFrom.value},
+    smtpFallback:{provider:fProv.value,host:fHost.value,port:parseInt(fPort.value||'465',10),user:fUser.value,pass:fPass.value,from:fFrom.value}
+  })});
+  alert('设置已保存');
+}
+async function testSMTP(){
+  try{const d=await api('/api/v1/admin/smtp/test',{method:'POST',headers:H(),body:JSON.stringify({to:testMailTo.value})});alert('发送成功（通道：'+d.provider+'）');}catch(e){alert('发送失败：'+e.message);}
+}
+async function exportBackup(){
+  const r = await fetch('/api/v1/admin/backup/export',{method:'POST',headers:H(),body:JSON.stringify({passphrase:expPass.value})});
+  if(!r.ok){const d=await r.json().catch(()=>({}));alert(d.error||'导出失败');return;}
+  const blob = await r.blob();
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='globalmeow-backup.gmbak'; a.click();
+}
+async function restoreBackup(){
+  if(!impFile.files[0]){alert('请选择 .gmbak 备份文件');return;}
+  if(!confirm('确认用该备份覆盖当前数据库？'))return;
+  const fd = new FormData(); fd.append('backup',impFile.files[0]); fd.append('passphrase',impPass.value);
+  const r = await fetch('/api/v1/admin/backup/restore',{method:'POST',headers:{'Authorization':'Bearer '+token},body:fd});
+  const d = await r.json().catch(()=>({}));
+  backupMsg.textContent = d.message || d.error || '';
+}
+async function loadAudit(){
+  const d = await api('/api/v1/admin/audit',{headers:H()});
+  auditBody.innerHTML = d.logs.map(l=>'<tr><td>'+new Date(l.createdAt).toLocaleString()+'</td><td><span class="badge">'+l.action+'</span></td><td>'+l.targetUserId+'</td><td>'+l.ip+'</td><td class="muted">'+l.detail+'</td></tr>').join('');
+}
+if(token) enter();
+</script>
+</body></html>`

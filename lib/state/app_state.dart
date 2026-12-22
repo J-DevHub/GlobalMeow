@@ -4,12 +4,14 @@ import '../data/database.dart';
 import '../domain/fsrs.dart';
 import '../domain/models.dart';
 import '../services/audio_service.dart';
+import '../services/cloud_service.dart';
 import '../services/google_tts_service.dart';
 import '../services/launcher_icon_service.dart';
 
 class AppState extends ChangeNotifier {
   final GlobalMeowDatabase database = GlobalMeowDatabase();
   final AudioService audio = AudioService();
+  final CloudService cloud = CloudService();
   final FsrsEngine fsrs = const FsrsEngine();
 
   bool _ready = false;
@@ -106,6 +108,7 @@ class AppState extends ChangeNotifier {
       googleVoice: _googleVoice,
       proxyUrl: _proxyUrl,
     );
+    await cloud.init();
     await _loadSavedSessionFromPrefs();
     await refresh();
     _ready = true;
@@ -332,8 +335,11 @@ class AppState extends ChangeNotifier {
   String _todaySessionDate() => GlobalMeowDatabase.todayKey(DateTime.now());
 
   List<String> _savedSessionIds = const [];
+  List<String> get savedSessionIds => _savedSessionIds;
   String _savedSessionDate = '';
   String _savedSessionBookKey = '';
+
+  void notifyCloudChanged() => notifyListeners();
 
   bool get hasPendingSession {
     final activeKey = _sessionBookKey(_activeBookId);

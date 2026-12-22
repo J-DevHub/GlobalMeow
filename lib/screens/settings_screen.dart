@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../design_system/design_system.dart';
@@ -7,6 +6,7 @@ import '../domain/models.dart';
 import '../services/google_tts_service.dart';
 import '../services/updater_service.dart';
 import '../state/app_state.dart';
+import 'account_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -64,6 +64,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 18),
 
+              const _SectionLabel('账号与社交'),
+              LCCard(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+                child: _SettingsNavTile(
+                  icon: Icons.cloud_sync_rounded,
+                  iconColor: p.primary,
+                  title: '账号与云同步',
+                  subtitle: state.cloud.isLoggedIn && state.cloud.user != null
+                      ? '${state.cloud.user!.nickname} · ${state.cloud.user!.subscription.displayLabel}'
+                      : '登录注册 · 头像资料 · 多端加密同步',
+                  onTap: () => _push(const AccountScreen()),
+                ),
+              ),
+
+              const SizedBox(height: 20),
               const _SectionLabel('学习与语音'),
               LCCard(
                 padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
@@ -113,7 +128,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.storage_rounded,
                       iconColor: GlobalMeowColors.hard,
                       title: '数据管理',
-                      subtitle: '导出 JSON 备份 · 重置学习进度',
+                      subtitle: '清理语音缓存 · 重置学习进度',
                       onTap: () => _push(const _DataSettingsPage()),
                     ),
                     const Divider(indent: 58),
@@ -885,73 +900,6 @@ class _AppearanceSettingsPage extends StatelessWidget {
 class _DataSettingsPage extends StatelessWidget {
   const _DataSettingsPage();
 
-  Future<void> _exportJson(BuildContext context, AppState state) async {
-    final jsonText = await state.database.exportProgressJson();
-    if (!context.mounted) return;
-    final p = GlobalMeowPalette.of(context);
-    showLCDialog<void>(
-      context: context,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '导出学习记录 (JSON)',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.text),
-          ),
-          const SizedBox(height: 10),
-          Container(
-            height: 180,
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: p.surfaceAlt,
-              borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
-            ),
-            child: SingleChildScrollView(
-              child: Text(
-                jsonText,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontFamily: 'monospace',
-                  color: p.textSecondary,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: LCButton(
-                  label: '关闭',
-                  variant: LCButtonVariant.ghost,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: LCButton(
-                  label: '复制备份',
-                  icon: Icons.copy_rounded,
-                  onPressed: () async {
-                    final navigator = Navigator.of(context);
-                    final messenger = ScaffoldMessenger.of(context);
-                    await Clipboard.setData(ClipboardData(text: jsonText));
-                    navigator.pop();
-                    messenger.showSnackBar(
-                      const SnackBar(content: Text('已复制 JSON 备份到剪贴板')),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   void _confirmReset(BuildContext context, AppState state) {
     final p = GlobalMeowPalette.of(context);
     showLCDialog<void>(
@@ -1012,13 +960,6 @@ class _DataSettingsPage extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
           child: Column(
             children: [
-              _SettingsNavTile(
-                icon: Icons.download_rounded,
-                title: '导出学习进度',
-                subtitle: '生成本地 JSON 备份并复制',
-                onTap: () => _exportJson(context, state),
-              ),
-              const Divider(indent: 58),
               const _AudioCacheTile(),
               const Divider(indent: 58),
               _SettingsNavTile(

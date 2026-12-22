@@ -734,4 +734,81 @@ class GlobalMeowDatabase {
       await txn.delete('daily_stats');
     });
   }
+
+  Future<List<Map<String, Object?>>> getAllCardsForSync() async {
+    final database = await db;
+    return database.query('fsrs_cards');
+  }
+
+  Future<List<Map<String, Object?>>> getAllDailyStatsForSync() async {
+    final database = await db;
+    return database.query('daily_stats');
+  }
+
+  Future<void> applySyncedCard(Map<String, dynamic> payload) async {
+    final wordId = (payload['word_id'] ?? '').toString();
+    if (wordId.isEmpty) return;
+    final database = await db;
+    final remoteReviewed = (payload['last_reviewed_at'] as num?)?.toInt() ?? 0;
+    final existing = await database.query(
+      'fsrs_cards',
+      columns: ['last_reviewed_at'],
+      where: 'word_id = ?',
+      whereArgs: [wordId],
+    );
+    if (existing.isNotEmpty) {
+      final localReviewed = (existing.first['last_reviewed_at'] as int?) ?? 0;
+      if (remoteReviewed < localReviewed) return;
+    }
+    await database.insert(
+      'fsrs_cards',
+      {
+        'word_id': wordId,
+        'stability': (payload['stability'] as num?)?.toDouble() ?? 0.0,
+        'difficulty': (payload['difficulty'] as num?)?.toDouble() ?? 0.0,
+        'elapsed_days': (payload['elapsed_days'] as num?)?.toInt() ?? 0,
+        'scheduled_days': (payload['scheduled_days'] as num?)?.toInt() ?? 0,
+        'reps': (payload['reps'] as num?)?.toInt() ?? 0,
+        'lapses': (payload['lapses'] as num?)?.toInt() ?? 0,
+        'state': (payload['state'] ?? 'new').toString(),
+        'due_at': (payload['due_at'] as num?)?.toInt() ?? DateTime.now().toUtc().millisecondsSinceEpoch,
+        'last_reviewed_at': remoteReviewed == 0 ? null : remoteReviewed,
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> applySyncedDailyStats(Map<String, dynamic> payload) async {
+    final date = (payload['date'] ?? '').toString();
+    if (date.isEmpty) return;
+    final database = await db;
+    final existing = await database.query('daily_stats', where: 'date = ?', whereArgs: [date]);
+    final newCount = (payload['new_count'] as num?)?.toInt() ?? 0;
+    final reviewCount = (payload['review_count'] as num?)?.toInt() ?? 0;
+    final correctCount = (payload['correct_count'] as num?)?.toInt() ?? 0;
+    final studySeconds = (payload['study_seconds'] as num?)?.toInt() ?? 0;
+
+    if (existing.isEmpty) {
+      await database.insert('daily_stats', {
+        'date': date,
+        'new_count': newCount,
+        'review_count': reviewCount,
+        'correct_count': correctCount,
+        'study_seconds': studySeconds,
+      });
+    } else {
+      final row = existing.first;
+      await database.update(
+        'daily_stats',
+        {
+          'new_count': (row['new_count'] as int) > newCount ? row['new_count'] : newCount,
+          'review_count': (row['review_count'] as int) > reviewCount ? row['review_count'] : reviewCount,
+          'correct_count': (row['correct_count'] as int) > correctCount ? row['correct_count'] : correctCount,
+          'study_seconds': (row['study_seconds'] as int) > studySeconds ? row['study_seconds'] : studySeconds,
+        },
+        where: 'date = ?',
+        whereArgs: [date],
+      );
+    }
+  }
 }
