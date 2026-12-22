@@ -67,13 +67,21 @@ const adminHTML = `<!doctype html>
     <div id="tab-overview">
       <div class="card grid" id="statsGrid"></div>
       <div class="card">
-        <h3>一键升级服务端（Docker Compose）</h3>
-        <p class="muted" id="agentInfo">正在检测宿主机升级 Agent...</p>
-        <div class="row">
-          <button onclick="triggerUpdate()">一键升级服务端</button>
-          <button class="sec" onclick="loadUpdateStatus()">刷新状态</button>
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h3 style="margin:0">一键升级服务端（Docker Compose）</h3>
+          <div class="row" style="gap:6px">
+            <span class="badge" id="curVerBadge">当前版本 -</span>
+            <span class="badge" id="latestVerBadge">最新版本检测中</span>
+            <span class="badge" id="agentBadge">Agent 检测中</span>
+          </div>
         </div>
-        <pre id="updateLog" style="margin-top:12px">暂无升级日志</pre>
+        <p class="muted" id="agentInfo" style="margin:0 0 12px">正在检测宿主机升级 Agent...</p>
+        <div class="row">
+          <button id="triggerUpdateBtn" type="button" onclick="triggerUpdate()">一键升级服务端</button>
+          <button type="button" class="sec" onclick="loadUpdateStatus()">刷新状态</button>
+        </div>
+        <div id="updateMsg" style="margin-top:10px;font-size:13px;font-weight:600"></div>
+        <pre id="updateLog" style="margin-top:10px">暂无升级日志</pre>
       </div>
     </div>
 
@@ -198,14 +206,86 @@ async function loadOverview(){
       '<div class="stat"><span class="muted">同步记录数</span><b>'+d.syncRecords+'</b></div>';
   }catch(e){if(e.message.includes('登录')||e.message.includes('401'))logout();}
 }
-async function loadUpdateStatus(){
-  const d = await api('/api/v1/admin/system/update/status',{headers:H()});
-  agentInfo.textContent = (d.agentOnline ? '✅ 升级 Agent 在线' : '⚠️ 升级 Agent 离线（请在宿主机执行 sudo bash deploy/install-updater.sh）') + ' · 当前版本 ' + d.version + ' · 状态：' + d.status.state;
-  updateLog.textContent = d.log || '暂无升级日志';
+let updatePollTimer = null;
+function setUpdateMsg(text, color){
+  const el = document.getElementById('updateMsg');
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = color || '#6b7280';
+}
+function stopUpdatePolling(){
+  if (updatePollTimer) {
+    clearTimeout(updatePollTimer);
+    updatePollTimer = null;
+  }
+}
+function scheduleUpdatePoll(){
+  stopUpdatePolling();
+  updatePollTimer = setTimeout(() => loadUpdateStatus(true), 2500);
+}
+async function loadUpdateStatus(fromPoll=false){
+  try{
+    const d = await api('/api/v1/admin/system/update/status',{headers:H()});
+    const st = d.status || { state: d.state || 'idle', message: d.message || '' };
+    const curVer = d.currentVersion || d.version || '-';
+    const latestVer = d.latestVersion || '';
+    const curBadge = document.getElementById('curVerBadge');
+    const latestBadge = document.getElementById('latestVerBadge');
+    const agentBadge = document.getElementById('agentBadge');
+    curBadge.textContent = '当前 ' + curVer;
+    if (latestVer) {
+      latestBadge.textContent = d.hasUpdate ? ('发现新版本 ' + latestVer) : ('最新 ' + latestVer);
+      latestBadge.className = d.hasUpdate ? 'badge vip' : 'badge ok';
+    } else {
+      latestBadge.textContent = 'GitHub 版本未知';
+      latestBadge.className = 'badge';
+    }
+    agentBadge.textContent = d.agentOnline ? 'Agent 在线' : 'Agent 离线';
+    agentBadge.className = d.agentOnline ? 'badge ok' : 'badge ban';
+    document.getElementById('verText').textContent = 'GlobalMeow Server ' + curVer;
+    document.getElementById('agentInfo').textContent =
+      (d.agentOnline ? '✅ 宿主机升级 Agent 在线' : '⚠️ 升级 Agent 离线（请在宿主机执行 sudo bash deploy/install-updater.sh）') +
+      ' · 状态：' + st.state;
+    const logEl = document.getElementById('updateLog');
+    logEl.textContent = d.log || '暂无升级日志';
+    logEl.scrollTop = logEl.scrollHeight;
+    if (st.state === 'queued' || st.state === 'running') {
+      setUpdateMsg('⏳ ' + (st.message || '正在执行升级，自动刷新日志中...'), '#4f46e5');
+      scheduleUpdatePoll();
+    } else if (st.state === 'success') {
+      setUpdateMsg('✅ ' + (st.message || '升级成功！'), '#16a34a');
+      stopUpdatePolling();
+    } else if (st.state === 'error') {
+      setUpdateMsg('❌ ' + (st.message || '升级失败，请查看下方日志'), '#dc2626');
+      stopUpdatePolling();
+    } else if (!fromPoll) {
+      setUpdateMsg('', '#6b7280');
+    }
+  }catch(e){
+    if (fromPoll) {
+      setUpdateMsg('⏳ 容器正在重启中，稍后自动重连...', '#4f46e5');
+      scheduleUpdatePoll();
+    } else {
+      setUpdateMsg('❌ 获取状态失败：' + e.message, '#dc2626');
+    }
+  }
 }
 async function triggerUpdate(){
   if(!confirm('确认拉取最新代码并重建重启 Docker 容器？')) return;
-  try{await api('/api/v1/admin/system/update/trigger',{method:'POST',headers:H()});alert('已触发升级');loadUpdateStatus();}catch(e){alert(e.message);}
+  const btn = document.getElementById('triggerUpdateBtn');
+  btn.disabled = true;
+  btn.textContent = '触发中...';
+  setUpdateMsg('⏳ 正在向宿主机 Agent 发送升级指令...', '#4f46e5');
+  try{
+    const d = await api('/api/v1/admin/system/update/trigger',{method:'POST',headers:H()});
+    setUpdateMsg('⏳ ' + (d.status?.message || '已排队，正在等待构建日志...'), '#4f46e5');
+    scheduleUpdatePoll();
+  }catch(e){
+    setUpdateMsg('❌ 触发失败：' + e.message, '#dc2626');
+  }finally{
+    btn.disabled = false;
+    btn.textContent = '一键升级服务端';
+  }
 }
 async function loadUsers(){
   const d = await api('/api/v1/admin/users?q='+encodeURIComponent(userQ.value)+'&filter='+userFilter.value,{headers:H()});

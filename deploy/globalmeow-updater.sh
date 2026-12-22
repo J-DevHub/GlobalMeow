@@ -9,6 +9,8 @@ LOG_FILE="$DATA_DIR/.update.log"
 HEARTBEAT_FILE="$DATA_DIR/.updater-heartbeat"
 
 mkdir -p "$DATA_DIR"
+touch "$LOG_FILE"
+chmod 644 "$LOG_FILE" 2>/dev/null || true
 
 write_status() {
   local state="$1"
@@ -18,12 +20,14 @@ write_status() {
   cat > "$STATUS_FILE" <<EOF
 {"state":"$state","startedAt":$started,"finishedAt":$finished,"message":"$msg"}
 EOF
+  chmod 644 "$STATUS_FILE" 2>/dev/null || true
 }
 
 echo "[globalmeow-updater] watching $DATA_DIR for repo $REPO_DIR"
 
 while true; do
   touch "$HEARTBEAT_FILE"
+  chmod 644 "$HEARTBEAT_FILE" 2>/dev/null || true
 
   if [ -f "$TRIGGER_FILE" ]; then
     rm -f "$TRIGGER_FILE"
@@ -39,7 +43,10 @@ while true; do
 
     if (
       cd "$REPO_DIR"
+      git config --global --add safe.directory "$REPO_DIR" 2>/dev/null || true
+      echo "[1/2] 正在执行 git pull origin main ..."
       git pull origin main
+      echo "[2/2] 正在执行 docker compose up -d --build ..."
       docker compose up -d --build
     ) >> "$LOG_FILE" 2>&1; then
       FINISHED_MS=$(( $(date +%s) * 1000 ))
@@ -52,5 +59,5 @@ while true; do
     fi
   fi
 
-  sleep 3
+  sleep 2
 done
