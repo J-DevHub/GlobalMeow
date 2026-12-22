@@ -164,7 +164,8 @@ class CloudException implements Exception {
 }
 
 class CloudService {
-  static const String defaultServerUrl = 'https://globalmeow.cccg.top';
+  static const String defaultServerUrl = 'https://jdevhub.cccg.top';
+  static const String appPrefix = '/api/v1/apps/globalmeow';
 
   String _serverUrl = defaultServerUrl;
   String _accessToken = '';
@@ -328,25 +329,86 @@ class CloudService {
 
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw CloudException(
-        (data['error'] ?? '请求失败 (HTTP ${res.statusCode})').toString(),
+        (data['message'] ?? data['error'] ?? '请求失败 (HTTP ${res.statusCode})').toString(),
         res.statusCode,
       );
     }
     return data;
   }
 
+  Map<String, dynamic> _normalizeUserJson(
+    Map<String, dynamic> rawUser, {
+    List<dynamic>? entitlements,
+    Map<String, dynamic>? extProfile,
+  }) {
+    final avatarKey = (rawUser['avatarKey'] ?? '').toString();
+    final avatarUrl = (rawUser['avatarUrl'] ?? '').toString().isNotEmpty
+        ? rawUser['avatarUrl'].toString()
+        : (avatarKey.isNotEmpty ? '/api/v1/media/$avatarKey' : '');
+
+    Map<String, dynamic> sub = {
+      'planCode': 'free',
+      'status': 'none',
+      'isVip': false,
+      'expiresAt': null,
+    };
+    if (entitlements != null) {
+      for (final item in entitlements.whereType<Map>()) {
+        if (item['entitlementKey'] == 'vip' && item['status'] == 'active') {
+          final expRaw = item['expiresAt'];
+          int? expMs;
+          bool active = true;
+          if (expRaw != null && expRaw.toString().isNotEmpty) {
+            final dt = DateTime.tryParse(expRaw.toString());
+            if (dt != null) {
+              expMs = dt.millisecondsSinceEpoch;
+              active = dt.isAfter(DateTime.now().toUtc());
+            }
+          }
+          sub = {
+            'planCode': expMs == null ? 'lifetime' : (item['planCode'] ?? 'vip').toString(),
+            'status': active ? 'active' : 'expired',
+            'isVip': active,
+            'expiresAt': expMs,
+          };
+          break;
+        }
+      }
+    } else if (_user != null && _user!.id == rawUser['id']?.toString()) {
+      sub = {
+        'planCode': _user!.subscription.planCode,
+        'status': _user!.subscription.status,
+        'isVip': _user!.subscription.isVip,
+        'expiresAt': _user!.subscription.expiresAtMs,
+      };
+    }
+
+    return {
+      'id': rawUser['id'] ?? '',
+      'email': rawUser['email'] ?? '',
+      'nickname': rawUser['nickname'] ?? '',
+      'bio': extProfile?['bio'] ?? _user?.bio ?? '',
+      'avatarUrl': avatarUrl,
+      'role': 'user',
+      'leaderboardVisible': extProfile?['leaderboardVisible'] ?? _user?.leaderboardVisible ?? true,
+      'subscription': sub,
+    };
+  }
+
   Future<bool> _tryRefresh() async {
     try {
       final data = await _request(
         'POST',
-        '/api/v1/auth/refresh',
+        '$appPrefix/auth/refresh',
         body: {'refreshToken': _refreshToken},
         auth: false,
       );
       final access = (data['accessToken'] ?? '').toString();
-      final userJson = (data['user'] as Map?)?.cast<String, dynamic>();
-      if (access.isNotEmpty && userJson != null) {
-        await _saveSession(access, _refreshToken, userJson);
+      final nextRefresh = (data['refreshToken'] ?? _refreshToken).toString();
+      if (access.isNotEmpty) {
+        _accessToken = access;
+        _refreshToken = nextRefresh;
+        await fetchMe();
         return true;
       }
     } catch (_) {}
@@ -356,7 +418,7 @@ class CloudService {
   Future<String> sendEmailCode(String email, {String purpose = 'register'}) async {
     final data = await _request(
       'POST',
-      '/api/v1/auth/send-code',
+      '$appPrefix/auth/send-code',
       body: {'email': email.trim(), 'purpose': purpose},
     );
     return (data['message'] ?? '验证码已发送').toString();
@@ -370,7 +432,7 @@ class CloudService {
   }) async {
     final data = await _request(
       'POST',
-      '/api/v1/auth/register',
+      '$appPrefix/auth/register',
       body: {
         'email': email.trim(),
         'password': password,
@@ -379,11 +441,11 @@ class CloudService {
         'deviceName': defaultTargetPlatform.name,
       },
     );
-    final userJson = (data['user'] as Map).cast<String, dynamic>();
+    final rawUser = (data['user'] as Map).cast<String, dynamic>();
     await _saveSession(
       data['accessToken'].toString(),
       data['refreshToken'].toString(),
-      userJson,
+      _normalizeUserJson(rawUser, entitlements: const []),
     );
     return _user!;
   }
@@ -391,20 +453,24 @@ class CloudService {
   Future<CloudUser> login({required String email, required String password}) async {
     final data = await _request(
       'POST',
-      '/api/v1/auth/login',
+      '$appPrefix/auth/login',
       body: {
         'email': email.trim(),
         'password': password,
         'deviceName': defaultTargetPlatform.name,
       },
     );
-    final userJson = (data['user'] as Map).cast<String, dynamic>();
+    final rawUser = (data['user'] as Map).cast<String, dynamic>();
     await _saveSession(
       data['accessToken'].toString(),
       data['refreshToken'].toString(),
-      userJson,
+      _normalizeUserJson(rawUser),
     );
-    return _user!;
+    try {
+      return await fetchMe();
+    } catch (_) {
+      return _user!;
+    }
   }
 
   Future<void> resetPassword({
@@ -414,7 +480,7 @@ class CloudService {
   }) async {
     await _request(
       'POST',
-      '/api/v1/auth/reset-password',
+      '$appPrefix/auth/reset-password',
       body: {
         'email': email.trim(),
         'code': code.trim(),
@@ -428,7 +494,7 @@ class CloudService {
       if (_accessToken.isNotEmpty) {
         await _request(
           'POST',
-          '/api/v1/auth/logout',
+          '$appPrefix/auth/logout',
           body: {'refreshToken': _refreshToken},
           auth: true,
         );
@@ -438,22 +504,31 @@ class CloudService {
   }
 
   Future<CloudUser> fetchMe() async {
-    final data = await _request('GET', '/api/v1/profile/me', auth: true);
-    final userJson = (data['user'] as Map).cast<String, dynamic>();
-    await _saveSession(_accessToken, _refreshToken, userJson);
+    final data = await _request('GET', '$appPrefix/me', auth: true);
+    Map<String, dynamic>? extProfile;
+    try {
+      extProfile = await _request('GET', '$appPrefix/ext/profile', auth: true);
+    } catch (_) {}
+    final rawUser = (data['user'] as Map).cast<String, dynamic>();
+    final entitlements = (data['entitlements'] as List?) ?? const [];
+    final normalized = _normalizeUserJson(
+      rawUser,
+      entitlements: entitlements,
+      extProfile: extProfile,
+    );
+    await _saveSession(_accessToken, _refreshToken, normalized);
     return _user!;
   }
 
   Future<int> redeemVipKey(String code) async {
-    final data = await _request(
+    await _request(
       'POST',
-      '/api/v1/vip/redeem',
+      '$appPrefix/license/redeem',
       body: {'code': code.trim().toUpperCase()},
       auth: true,
     );
-    final userJson = (data['user'] as Map).cast<String, dynamic>();
-    await _saveSession(_accessToken, _refreshToken, userJson);
-    return (data['durationDays'] as num?)?.toInt() ?? 0;
+    await fetchMe();
+    return 0;
   }
 
   Future<CloudUser> updateProfile({
@@ -461,18 +536,30 @@ class CloudService {
     String? bio,
     bool? leaderboardVisible,
   }) async {
-    final body = <String, dynamic>{};
-    if (nickname != null) body['nickname'] = nickname.trim();
-    if (bio != null) body['bio'] = bio.trim();
-    if (leaderboardVisible != null) body['leaderboardVisible'] = leaderboardVisible;
-    final data = await _request('PUT', '/api/v1/profile/me', body: body, auth: true);
-    final userJson = (data['user'] as Map).cast<String, dynamic>();
-    await _saveSession(_accessToken, _refreshToken, userJson);
-    return _user!;
+    if (nickname != null && nickname.trim().isNotEmpty) {
+      await _request(
+        'PUT',
+        '$appPrefix/me',
+        body: {'nickname': nickname.trim()},
+        auth: true,
+      );
+    }
+    if (bio != null || leaderboardVisible != null) {
+      await _request(
+        'PUT',
+        '$appPrefix/ext/profile',
+        body: {
+          if (bio != null) 'bio': bio.trim(),
+          if (leaderboardVisible != null) 'leaderboardVisible': leaderboardVisible,
+        },
+        auth: true,
+      );
+    }
+    return fetchMe();
   }
 
   Future<CloudUser> uploadAvatar(Uint8List bytes, String filename) async {
-    final uri = _uri('/api/v1/profile/avatar');
+    final uri = _uri('$appPrefix/me/avatar');
     final req = http.MultipartRequest('POST', uri);
     req.headers['Authorization'] = 'Bearer $_accessToken';
     req.files.add(http.MultipartFile.fromBytes('avatar', bytes, filename: filename));
@@ -484,39 +571,93 @@ class CloudService {
       if (decoded is Map<String, dynamic>) data = decoded;
     } catch (_) {}
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw CloudException((data['error'] ?? '上传头像失败').toString(), res.statusCode);
+      throw CloudException((data['message'] ?? data['error'] ?? '上传头像失败').toString(), res.statusCode);
     }
-    final userJson = (data['user'] as Map).cast<String, dynamic>();
-    await _saveSession(_accessToken, _refreshToken, userJson);
-    return _user!;
+    return fetchMe();
   }
 
-  Future<Map<String, dynamic>> pushSync(List<Map<String, dynamic>> changes) {
-    return _request(
+  Future<Map<String, dynamic>> pushSync(List<Map<String, dynamic>> changes) async {
+    final records = changes.map((ch) {
+      final ns = (ch['namespace'] ?? 'default').toString();
+      final lang = (ch['lang_code'] ?? 'global').toString();
+      final mergedNs = (lang.isNotEmpty && lang != 'global') ? '$ns:$lang' : ns;
+      final payloadObj = ch['payload'];
+      return {
+        'namespace': mergedNs,
+        'entityId': (ch['entity_id'] ?? '').toString(),
+        'schemaVersion': (ch['schema_version'] as num?)?.toInt() ?? 1,
+        'encryptionMode': 'server_v2',
+        'payload': payloadObj is String ? payloadObj : jsonEncode(payloadObj ?? const {}),
+        'meta': {'langCode': lang, 'legacyNamespace': ns},
+        'deleted': ch['deleted'] == true,
+      };
+    }).toList();
+
+    final res = await _request(
       'POST',
-      '/api/v1/sync/push',
-      body: {
-        'protocol_version': 1,
-        'device_id': defaultTargetPlatform.name,
-        'changes': changes,
-      },
+      '$appPrefix/sync/push',
+      body: {'records': records},
       auth: true,
     );
+    return {
+      'ok': true,
+      'accepted': res['accepted'] ?? records.length,
+      'cursor': res['latestSeq'] ?? 0,
+    };
   }
 
-  Future<Map<String, dynamic>> pullSync(int sinceSeq, {int limit = 500}) {
-    return _request(
+  Future<Map<String, dynamic>> pullSync(int sinceSeq, {int limit = 500}) async {
+    final res = await _request(
       'GET',
-      '/api/v1/sync/pull',
-      query: {'since_seq': '$sinceSeq', 'limit': '$limit'},
+      '$appPrefix/sync/pull',
+      query: {'since': '$sinceSeq', 'limit': '$limit'},
       auth: true,
     );
+    final rawRecords = (res['records'] as List?) ?? const [];
+    final changes = rawRecords.whereType<Map>().map((rec) {
+      final meta = (rec['meta'] as Map?)?.cast<String, dynamic>() ?? const {};
+      final fullNs = (rec['namespace'] ?? '').toString();
+      var ns = (meta['legacyNamespace'] ?? fullNs).toString();
+      var lang = (meta['langCode'] ?? 'global').toString();
+      if (!meta.containsKey('legacyNamespace') && fullNs.contains(':')) {
+        final idx = fullNs.lastIndexOf(':');
+        ns = fullNs.substring(0, idx);
+        lang = fullNs.substring(idx + 1);
+      }
+      dynamic decodedPayload = const <String, dynamic>{};
+      final rawPayload = (rec['payload'] ?? '').toString();
+      if (rawPayload.isNotEmpty) {
+        try {
+          decodedPayload = jsonDecode(rawPayload);
+        } catch (_) {
+          decodedPayload = rawPayload;
+        }
+      }
+      final updatedDt = DateTime.tryParse((rec['updatedAt'] ?? '').toString());
+      return {
+        'seq': rec['seq'] ?? 0,
+        'namespace': ns,
+        'lang_code': lang,
+        'entity_id': rec['entityId'] ?? '',
+        'updated_at': updatedDt?.millisecondsSinceEpoch ?? 0,
+        'deleted': rec['deleted'] == true,
+        'schema_version': rec['schemaVersion'] ?? 1,
+        'payload': decodedPayload,
+      };
+    }).toList();
+
+    return {
+      'ok': true,
+      'changes': changes,
+      'cursor': res['nextSince'] ?? sinceSeq,
+      'has_more': res['hasMore'] == true,
+    };
   }
 
   Future<List<SocialUser>> searchUsers(String query) async {
     final data = await _request(
       'GET',
-      '/api/v1/social/search',
+      '$appPrefix/ext/social/search',
       query: {'q': query.trim()},
       auth: true,
     );
@@ -528,7 +669,7 @@ class CloudService {
 
   Future<({List<FriendshipItem> friends, List<FriendshipItem> incoming, List<FriendshipItem> outgoing})>
       listFriends() async {
-    final data = await _request('GET', '/api/v1/social/friends', auth: true);
+    final data = await _request('GET', '$appPrefix/ext/social/friends', auth: true);
     List<FriendshipItem> parse(String key) => ((data[key] as List?) ?? const [])
         .whereType<Map>()
         .map((e) => FriendshipItem.fromJson(e.cast<String, dynamic>()))
@@ -539,7 +680,7 @@ class CloudService {
   Future<void> sendFriendRequest(String targetUserId) async {
     await _request(
       'POST',
-      '/api/v1/social/friends/request',
+      '$appPrefix/ext/social/friends/request',
       body: {'targetUserId': targetUserId},
       auth: true,
     );
@@ -548,14 +689,14 @@ class CloudService {
   Future<void> respondFriendRequest(String friendshipId, {required bool accept}) async {
     await _request(
       'POST',
-      '/api/v1/social/friends/$friendshipId/respond',
-      body: {'accept': accept},
+      '$appPrefix/ext/social/friends/$friendshipId/respond',
+      body: {'action': accept ? 'accept' : 'reject'},
       auth: true,
     );
   }
 
   Future<void> deleteFriend(String friendshipId) async {
-    await _request('DELETE', '/api/v1/social/friends/$friendshipId', auth: true);
+    await _request('DELETE', '$appPrefix/ext/social/friends/$friendshipId', auth: true);
   }
 
   Future<List<LeaderboardEntry>> fetchLeaderboard({
@@ -565,13 +706,22 @@ class CloudService {
   }) async {
     final data = await _request(
       'GET',
-      '/api/v1/social/leaderboard',
-      query: {'scope': scope, 'period': period, 'lang_code': langCode},
+      '$appPrefix/ext/social/leaderboard',
+      query: {'scope': scope, 'period': period, 'lang': langCode},
       auth: true,
     );
-    return ((data['items'] as List?) ?? const [])
-        .whereType<Map>()
-        .map((e) => LeaderboardEntry.fromJson(e.cast<String, dynamic>()))
-        .toList();
+    final list = (data['entries'] as List?) ?? (data['items'] as List?) ?? const [];
+    final myId = _user?.id ?? '';
+    return list.whereType<Map>().map((raw) {
+      final m = raw.cast<String, dynamic>();
+      final score = (m['score'] is num)
+          ? (m['score'] as num).toInt()
+          : ((m['correctCount'] is num) ? (m['correctCount'] as num).toInt() : 0);
+      return LeaderboardEntry.fromJson({
+        ...m,
+        'score': score,
+        'isMe': m['isMe'] == true || m['userId']?.toString() == myId,
+      });
+    }).toList();
   }
 }

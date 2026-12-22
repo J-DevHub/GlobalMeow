@@ -9,8 +9,11 @@ import '../domain/models.dart';
 class UpdaterService {
   static const String githubRepo = String.fromEnvironment(
     'GITHUB_REPO',
-    defaultValue: '666zhaobo666/GlobalMeow',
+    defaultValue: 'J-DevHub/GlobalMeow',
   );
+
+  static const String releaseServerEndpoint =
+      'https://jdevhub.cccg.top/api/v1/apps/globalmeow/releases/latest?platform=android&channel=stable';
 
   /// Toggleable at build time so Play Store / App Store builds comply with store policy.
   static const bool enableSelfUpdate = bool.fromEnvironment(
@@ -55,6 +58,45 @@ class UpdaterService {
   static Future<UpdateCheckResult> checkLatestRelease() async {
     final current = await getCurrentVersion();
     final repoUrl = 'https://github.com/$githubRepo/releases';
+
+    // 1. Prefer J-DevHub unified server endpoint (auto-synced with GitHub Releases, fast in China)
+    try {
+      final srvRes = await http
+          .get(Uri.parse(releaseServerEndpoint))
+          .timeout(const Duration(seconds: 8));
+      if (srvRes.statusCode >= 200 && srvRes.statusCode < 300) {
+        final data = jsonDecode(srvRes.body) as Map<String, dynamic>;
+        final rel = data['release'];
+        if (data['hasRelease'] == true && rel is Map<String, dynamic>) {
+          final latest = (rel['version'] ?? '').toString().replaceFirst(RegExp(r'^[vV]'), '');
+          final dlUrl = (rel['downloadUrl'] ?? '').toString();
+          if (latest.isNotEmpty) {
+            return UpdateCheckResult(
+              hasRelease: true,
+              hasUpdate: compareSemver(latest, current) > 0,
+              currentVersion: current,
+              latestVersion: latest,
+              tagName: 'v$latest',
+              notes: (rel['changelog'] ?? '').toString(),
+              publishedAt: (rel['publishedAt'] ?? '').toString(),
+              htmlUrl: repoUrl,
+              assets: dlUrl.isNotEmpty
+                  ? [
+                      ReleaseAsset(
+                        name: 'GlobalMeow-v$latest-android.apk',
+                        downloadUrl: dlUrl,
+                        size: 0,
+                      ),
+                    ]
+                  : const [],
+            );
+          }
+        }
+      }
+    } catch (_) {
+      // Fallback directly to GitHub Releases API below
+    }
+
     final uri = Uri.parse('https://api.github.com/repos/$githubRepo/releases/latest');
 
     final res = await http
