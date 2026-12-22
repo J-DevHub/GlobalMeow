@@ -74,6 +74,9 @@ func (s *Server) routes() {
 	s.Mux.HandleFunc("DELETE /api/v1/social/friends/{id}", s.requireAuth(s.handleFriendDelete))
 	s.Mux.HandleFunc("GET /api/v1/social/leaderboard", s.requireAuth(s.handleLeaderboard))
 
+	// VIP Redeem
+	s.Mux.HandleFunc("POST /api/v1/vip/redeem", s.requireAuth(s.handleRedeemVip))
+
 	// Admin APIs
 	s.Mux.HandleFunc("GET /api/v1/admin/overview", s.requireAdmin(s.handleAdminOverview))
 	s.Mux.HandleFunc("GET /api/v1/admin/users", s.requireAdmin(s.handleAdminListUsers))
@@ -81,6 +84,9 @@ func (s *Server) routes() {
 	s.Mux.HandleFunc("DELETE /api/v1/admin/users/{id}/subscription", s.requireAdmin(s.handleAdminDeleteSubscription))
 	s.Mux.HandleFunc("POST /api/v1/admin/users/{id}/ban", s.requireAdmin(s.handleAdminBanUser))
 	s.Mux.HandleFunc("DELETE /api/v1/admin/users/{id}", s.requireAdmin(s.handleAdminDeleteUser))
+	s.Mux.HandleFunc("GET /api/v1/admin/vip/tokens", s.requireAdmin(s.handleAdminListVipTokens))
+	s.Mux.HandleFunc("POST /api/v1/admin/vip/tokens/generate", s.requireAdmin(s.handleAdminGenerateVipTokens))
+	s.Mux.HandleFunc("DELETE /api/v1/admin/vip/tokens/{code}", s.requireAdmin(s.handleAdminDeleteVipToken))
 	s.Mux.HandleFunc("GET /api/v1/admin/settings", s.requireAdmin(s.handleAdminGetSettings))
 	s.Mux.HandleFunc("PUT /api/v1/admin/settings", s.requireAdmin(s.handleAdminUpdateSettings))
 	s.Mux.HandleFunc("POST /api/v1/admin/smtp/test", s.requireAdmin(s.handleAdminTestSMTP))

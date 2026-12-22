@@ -164,7 +164,9 @@ class CloudException implements Exception {
 }
 
 class CloudService {
-  String _serverUrl = '';
+  static const String defaultServerUrl = 'https://globalmeow.cccg.top';
+
+  String _serverUrl = defaultServerUrl;
   String _accessToken = '';
   String _refreshToken = '';
   CloudUser? _user;
@@ -176,7 +178,9 @@ class CloudService {
   String get serverUrl => _serverUrl;
   String get accessToken => _accessToken;
   CloudUser? get user => _user;
-  bool get isLoggedIn => _accessToken.isNotEmpty && _user != null && _serverUrl.isNotEmpty;
+  bool get isLoggedIn => _accessToken.isNotEmpty && _user != null;
+  bool get isVip =>
+      isLoggedIn && (_user!.subscription.isVip || _user!.role == 'admin');
   int get syncCursor => _syncCursor;
   int get lastSyncAtMs => _lastSyncAtMs;
   bool get syncTtsKey => _syncTtsKey;
@@ -205,7 +209,7 @@ class CloudService {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    _serverUrl = prefs.getString('cloud_server_url') ?? '';
+    _serverUrl = defaultServerUrl;
     _accessToken = prefs.getString('cloud_access_token') ?? '';
     _refreshToken = prefs.getString('cloud_refresh_token') ?? '';
     _syncCursor = prefs.getInt('cloud_sync_cursor') ?? 0;
@@ -438,6 +442,18 @@ class CloudService {
     final userJson = (data['user'] as Map).cast<String, dynamic>();
     await _saveSession(_accessToken, _refreshToken, userJson);
     return _user!;
+  }
+
+  Future<int> redeemVipKey(String code) async {
+    final data = await _request(
+      'POST',
+      '/api/v1/vip/redeem',
+      body: {'code': code.trim().toUpperCase()},
+      auth: true,
+    );
+    final userJson = (data['user'] as Map).cast<String, dynamic>();
+    await _saveSession(_accessToken, _refreshToken, userJson);
+    return (data['durationDays'] as num?)?.toInt() ?? 0;
   }
 
   Future<CloudUser> updateProfile({

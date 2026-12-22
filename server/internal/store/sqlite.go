@@ -152,6 +152,17 @@ func (s *Store) migrate() error {
 			value TEXT NOT NULL,
 			updated_at INTEGER NOT NULL
 		);`,
+		`CREATE TABLE IF NOT EXISTS vip_tokens (
+			code TEXT PRIMARY KEY,
+			duration_days INTEGER NOT NULL,
+			status TEXT NOT NULL DEFAULT 'unused',
+			batch_note TEXT NOT NULL DEFAULT '',
+			created_by TEXT NOT NULL DEFAULT '',
+			created_at INTEGER NOT NULL,
+			used_by TEXT NOT NULL DEFAULT '',
+			used_at INTEGER
+		);`,
+		`CREATE INDEX IF NOT EXISTS idx_vip_tokens_status ON vip_tokens(status, created_at DESC);`,
 	}
 	for _, stmt := range stmts {
 		if _, err := s.DB.Exec(stmt); err != nil {

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'design_system/design_system.dart';
+import 'screens/account_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/stats_screen.dart';
 import 'screens/settings_screen.dart';
@@ -63,6 +64,7 @@ class _AppShellState extends State<_AppShell> {
   @override
   Widget build(BuildContext context) {
     final ready = context.select<AppState, bool>((s) => s.ready);
+    final isVip = context.select<AppState, bool>((s) => s.cloud.isVip);
     final p = GlobalMeowPalette.of(context);
 
     if (!ready) {
@@ -85,6 +87,10 @@ class _AppShellState extends State<_AppShell> {
           ),
         ),
       );
+    }
+
+    if (!isVip) {
+      return const AccountScreen(isGate: true);
     }
 
     final pages = [

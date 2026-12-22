@@ -109,6 +109,9 @@ class AppState extends ChangeNotifier {
       proxyUrl: _proxyUrl,
     );
     await cloud.init();
+    if (cloud.isLoggedIn) {
+      cloud.fetchMe().then((_) => notifyListeners()).catchError((_) {});
+    }
     await _loadSavedSessionFromPrefs();
     await refresh();
     _ready = true;

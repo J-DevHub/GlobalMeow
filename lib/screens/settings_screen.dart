@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../design_system/design_system.dart';
 import '../domain/models.dart';
 import '../services/google_tts_service.dart';
@@ -136,7 +135,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.info_rounded,
                       iconColor: const Color(0xFF5B8DEF),
                       title: '关于与更新',
-                      subtitle: '歪果喵 v$_appVersion · GitHub Releases',
+                      subtitle: '歪果喵 v$_appVersion · 检查版本更新',
                       onTap: () => _push(_AboutSettingsPage(appVersion: _appVersion)),
                     ),
                   ],
@@ -1191,11 +1190,11 @@ class _AboutSettingsPageState extends State<_AboutSettingsPage> {
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
           child: Column(
             children: [
-              if (UpdaterService.enableSelfUpdate) ...[
+              if (UpdaterService.enableSelfUpdate)
                 _SettingsNavTile(
                   icon: Icons.system_update_rounded,
                   title: '检查版本更新',
-                  subtitle: '当前版本 v${widget.appVersion} · GitHub Releases',
+                  subtitle: '当前版本 v${widget.appVersion} · 点击检查最新版本',
                   trailing: _checkingUpdate
                       ? const SizedBox(
                           width: 18,
@@ -1205,19 +1204,6 @@ class _AboutSettingsPageState extends State<_AboutSettingsPage> {
                       : null,
                   onTap: _checkForUpdates,
                 ),
-                const Divider(indent: 58),
-              ],
-              _SettingsNavTile(
-                icon: Icons.code_rounded,
-                title: '开源仓库',
-                subtitle: 'github.com/${UpdaterService.githubRepo}',
-                onTap: () {
-                  launchUrl(
-                    Uri.parse('https://github.com/${UpdaterService.githubRepo}'),
-                    mode: LaunchMode.externalApplication,
-                  );
-                },
-              ),
             ],
           ),
         ),
@@ -1389,7 +1375,7 @@ class _UpdateDialogContentState extends State<_UpdateDialogContent> {
         Text(
           r.hasRelease
               ? '当前版本 v${r.currentVersion} · 最新版本 v${r.latestVersion}'
-              : '仓库尚未发布 Release，当前版本为 v${r.currentVersion}',
+              : '暂无可用更新包，当前版本为 v${r.currentVersion}',
           style: TextStyle(fontSize: 13, color: p.textMuted),
         ),
         if (r.hasUpdate && r.notes.isNotEmpty) ...[

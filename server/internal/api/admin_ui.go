@@ -59,6 +59,7 @@ const adminHTML = `<!doctype html>
     <div class="row tabs" style="margin-bottom:14px">
       <button class="active" onclick="showTab('overview',this)">总览与升级</button>
       <button onclick="showTab('users',this)">用户与 VIP</button>
+      <button onclick="showTab('vipkeys',this)">VIP 卡密</button>
       <button onclick="showTab('smtp',this)">发信与防刷</button>
       <button onclick="showTab('backup',this)">加密备份迁移</button>
       <button onclick="showTab('audit',this)">审计日志</button>
@@ -94,6 +95,42 @@ const adminHTML = `<!doctype html>
         </div>
         <div style="overflow:auto">
           <table><thead><tr><th>头像</th><th>用户</th><th>状态</th><th>VIP 订阅</th><th>操作</th></tr></thead><tbody id="usersBody"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-vipkeys" class="hide">
+      <div class="card">
+        <h3>生成 VIP 卡密（支持批量随机 / 自定义卡密）</h3>
+        <div class="row" style="margin-bottom:10px">
+          <button type="button" class="sec" onclick="setKeyDays(7)">7 天</button>
+          <button type="button" class="sec" onclick="setKeyDays(30)">30 天</button>
+          <button type="button" class="sec" onclick="setKeyDays(90)">90 天</button>
+          <button type="button" class="sec" onclick="setKeyDays(365)">365 天</button>
+          <button type="button" class="sec" onclick="setKeyDays(36500)">永久</button>
+        </div>
+        <div class="grid">
+          <input id="vkDays" type="number" value="30" placeholder="兑换天数（36500=永久）">
+          <input id="vkCount" type="number" value="5" placeholder="批量数量 (1~200)">
+          <input id="vkPrefix" value="GM" placeholder="随机前缀（如 GM）">
+          <input id="vkCustom" placeholder="自定义卡密（填此项则生成单个指定卡密）">
+          <input id="vkNote" placeholder="备注（如：活动赠送）">
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button id="genVipBtn" type="button" onclick="generateVipKeys()">生成卡密</button>
+          <button type="button" class="sec hide" id="copyBatchBtn" onclick="copyLastGenerated()">一键复制本次生成</button>
+        </div>
+        <div id="vkMsg" style="margin-top:8px;font-size:13px;font-weight:600"></div>
+        <pre id="vkOutput" class="hide" style="margin-top:10px"></pre>
+      </div>
+      <div class="card">
+        <div class="row" style="margin-bottom:12px">
+          <input id="vkQ" placeholder="搜索卡密 / 备注 / 兑换人邮箱" style="flex:1">
+          <select id="vkFilter"><option value="all">全部</option><option value="unused">未使用</option><option value="used">已使用</option></select>
+          <button type="button" onclick="loadVipKeys()">查询</button>
+        </div>
+        <div style="overflow:auto">
+          <table><thead><tr><th>卡密</th><th>天数</th><th>状态</th><th>备注 / 兑换人</th><th>操作</th></tr></thead><tbody id="vkBody"></tbody></table>
         </div>
       </div>
     </div>
@@ -179,6 +216,7 @@ function showTab(name, btn){
   if(btn) btn.classList.add('active');
   if(name==='overview'){loadOverview();loadUpdateStatus();}
   if(name==='users') loadUsers();
+  if(name==='vipkeys') loadVipKeys();
   if(name==='smtp') loadSettings();
   if(name==='audit') loadAudit();
 }
@@ -322,6 +360,80 @@ async function toggleBan(id,ban){
   loadUsers();
 }
 async function delUser(id){if(!confirm('确认永久删除该用户及其头像与全部同步数据？'))return;await api('/api/v1/admin/users/'+id,{method:'DELETE',headers:H()});loadUsers();}
+let lastGeneratedKeys = [];
+function setKeyDays(d){ document.getElementById('vkDays').value = d; }
+function copyText(t){
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(()=>alert('已复制到剪贴板')).catch(()=>prompt('请手动复制：', t));
+  } else {
+    prompt('请手动复制：', t);
+  }
+}
+function copyLastGenerated(){
+  if(!lastGeneratedKeys.length) return;
+  copyText(lastGeneratedKeys.join('\n'));
+}
+async function generateVipKeys(){
+  const btn = document.getElementById('genVipBtn');
+  const msg = document.getElementById('vkMsg');
+  const out = document.getElementById('vkOutput');
+  const copyBtn = document.getElementById('copyBatchBtn');
+  const days = parseInt(document.getElementById('vkDays').value || '30', 10);
+  const count = parseInt(document.getElementById('vkCount').value || '1', 10);
+  const customCode = document.getElementById('vkCustom').value.trim();
+  const prefix = document.getElementById('vkPrefix').value.trim();
+  const batchNote = document.getElementById('vkNote').value.trim();
+  btn.disabled = true;
+  msg.style.color = '#4f46e5';
+  msg.textContent = '⏳ 正在生成卡密...';
+  try{
+    const d = await api('/api/v1/admin/vip/tokens/generate',{
+      method:'POST',
+      headers:H(),
+      body:JSON.stringify({count, durationDays:days, customCode, prefix, batchNote})
+    });
+    lastGeneratedKeys = d.codes || [];
+    msg.style.color = '#16a34a';
+    msg.textContent = '✅ 成功生成 ' + lastGeneratedKeys.length + ' 个卡密（' + (days >= 36500 ? '永久' : (days + ' 天')) + '）';
+    out.textContent = lastGeneratedKeys.join('\n');
+    out.classList.remove('hide');
+    copyBtn.classList.remove('hide');
+    document.getElementById('vkCustom').value = '';
+    loadVipKeys();
+  }catch(e){
+    msg.style.color = '#dc2626';
+    msg.textContent = '❌ 生成失败：' + e.message;
+  }finally{
+    btn.disabled = false;
+  }
+}
+async function loadVipKeys(){
+  const body = document.getElementById('vkBody');
+  try{
+    const q = encodeURIComponent(document.getElementById('vkQ').value.trim());
+    const st = document.getElementById('vkFilter').value;
+    const d = await api('/api/v1/admin/vip/tokens?q='+q+'&status='+st,{headers:H()});
+    if(!d.tokens || !d.tokens.length){
+      body.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:24px">暂无卡密</td></tr>';
+      return;
+    }
+    body.innerHTML = d.tokens.map(t=>{
+      const daysText = t.durationDays >= 36500 ? '永久' : (t.durationDays + ' 天');
+      const badge = t.status==='unused' ? '<span class="badge ok">未使用</span>' : '<span class="badge">已使用</span>';
+      const info = (t.batchNote ? t.batchNote : '-') + (t.usedByEmail ? (' · ' + t.usedByEmail) : '');
+      return '<tr><td><code>'+t.code+'</code></td><td><b>'+daysText+'</b></td><td>'+badge+'</td><td class="muted">'+info+'</td><td class="row">'+
+        '<button type="button" class="sec" onclick="copyText(\''+t.code+'\')">复制</button>'+
+        '<button type="button" class="danger" onclick="deleteVipKey(\''+t.code+'\')">删除</button></td></tr>';
+    }).join('');
+  }catch(e){
+    body.innerHTML = '<tr><td colspan="5" style="color:#dc2626;text-align:center;padding:24px">加载失败：'+e.message+'</td></tr>';
+  }
+}
+async function deleteVipKey(code){
+  if(!confirm('确认删除卡密 ' + code + '？')) return;
+  await api('/api/v1/admin/vip/tokens/'+encodeURIComponent(code),{method:'DELETE',headers:H()});
+  loadVipKeys();
+}
 const $ = (id) => document.getElementById(id);
 const SMTP_PRESETS = {
   qq: { host: 'smtp.qq.com', port: 465 },

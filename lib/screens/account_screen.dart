@@ -8,7 +8,10 @@ import '../services/sync_engine.dart';
 import '../state/app_state.dart';
 
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key});
+  /// When true, renders as the full-screen VIP access gate (no back button).
+  final bool isGate;
+
+  const AccountScreen({super.key, this.isGate = false});
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -22,12 +25,12 @@ class _AccountScreenState extends State<AccountScreen> {
   int _cooldown = 0;
   Timer? _timer;
 
-  late final TextEditingController _serverCtrl;
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _codeCtrl = TextEditingController();
   final _nickCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
+  final _vipKeyCtrl = TextEditingController();
   bool _lbVisible = true;
   String _syncMsg = '';
 
@@ -35,7 +38,6 @@ class _AccountScreenState extends State<AccountScreen> {
   void initState() {
     super.initState();
     final state = context.read<AppState>();
-    _serverCtrl = TextEditingController(text: state.cloud.serverUrl);
     _syncProfileControllers(state);
   }
 
@@ -51,12 +53,12 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    _serverCtrl.dispose();
     _emailCtrl.dispose();
     _passCtrl.dispose();
     _codeCtrl.dispose();
     _nickCtrl.dispose();
     _bioCtrl.dispose();
+    _vipKeyCtrl.dispose();
     super.dispose();
   }
 
@@ -84,14 +86,8 @@ class _AccountScreenState extends State<AccountScreen> {
       ..showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  Future<void> _saveServerUrl(AppState state) async {
-    await state.cloud.setServerUrl(_serverCtrl.text);
-    _toast('已保存同步服务器地址');
-  }
-
   Future<void> _sendCode(AppState state) async {
     if (_cooldown > 0 || _busy) return;
-    await state.cloud.setServerUrl(_serverCtrl.text);
     setState(() => _busy = true);
     try {
       final msg = await state.cloud.sendEmailCode(
@@ -109,7 +105,6 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Future<void> _submitAuth(AppState state) async {
     if (_busy) return;
-    await state.cloud.setServerUrl(_serverCtrl.text);
     setState(() => _busy = true);
     try {
       if (_mode == 0) {
@@ -143,6 +138,42 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  Future<void> _redeemVipKey(AppState state) async {
+    final code = _vipKeyCtrl.text.trim();
+    if (code.isEmpty) {
+      _toast('请输入 VIP 兑换卡密');
+      return;
+    }
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final days = await state.cloud.redeemVipKey(code);
+      _vipKeyCtrl.clear();
+      state.notifyCloudChanged();
+      final label = days >= 36500 ? '永久 VIP' : '$days 天 VIP';
+      _toast('兑换成功！已增加 $label');
+    } catch (e) {
+      _toast('$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _refreshVipStatus(AppState state) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await state.cloud.fetchMe();
+      _syncProfileControllers(state);
+      state.notifyCloudChanged();
+      _toast(state.cloud.isVip ? 'VIP 状态已生效！' : '当前账号暂未开通 VIP');
+    } catch (e) {
+      _toast('$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _pickAndUploadAvatar(AppState state) async {
     if (_busy) return;
     final picker = ImagePicker();
@@ -158,7 +189,7 @@ class _AccountScreenState extends State<AccountScreen> {
       final bytes = await file.readAsBytes();
       await state.cloud.uploadAvatar(bytes, file.name);
       state.notifyCloudChanged();
-      _toast('头像已更新（已自动压缩为缩略图并清理旧图）');
+      _toast('头像已更新');
     } catch (e) {
       _toast('$e');
     } finally {
@@ -204,6 +235,13 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  String _formatExpireDate(int? expiresAtMs, String planCode, bool isVip) {
+    if (!isVip) return '未开通 VIP';
+    if (planCode == 'lifetime' || expiresAtMs == null) return '永久有效';
+    final dt = DateTime.fromMillisecondsSinceEpoch(expiresAtMs).toLocal();
+    return '有效期至 ${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+  }
+
   InputDecoration _dec(GlobalMeowPalette p, String hint, {Widget? suffix}) {
     return InputDecoration(
       hintText: hint,
@@ -227,67 +265,142 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
+  Widget _buildVipRedeemCard(GlobalMeowPalette p, AppState state, bool isVip) {
+    final user = state.cloud.user!;
+    final expireText = _formatExpireDate(
+      user.subscription.expiresAtMs,
+      user.subscription.planCode,
+      isVip,
+    );
+    return LCCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.workspace_premium_rounded, color: const Color(0xFFD97706), size: 22),
+              const SizedBox(width: 8),
+              Text(
+                isVip ? 'VIP 会员续期' : '激活 VIP 会员',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.text),
+              ),
+              const Spacer(),
+              LCBadge(
+                text: user.subscription.displayLabel,
+                color: isVip ? const Color(0xFFD97706) : p.textMuted,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isVip
+                ? '$expireText · 输入新卡密可叠加天数'
+                : '当前为免费账号，需激活 VIP 后方可使用全部词库与学习功能。',
+            style: TextStyle(fontSize: 12.5, color: p.textMuted, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _vipKeyCtrl,
+            autocorrect: false,
+            enableSuggestions: false,
+            textCapitalization: TextCapitalization.characters,
+            style: TextStyle(fontSize: 14, color: p.text, letterSpacing: 0.6),
+            decoration: _dec(p, '输入 VIP 卡密（例如 GM-XXXX-XXXX-XXXX）'),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: LCButton(
+                  label: '立即兑换',
+                  icon: Icons.vpn_key_rounded,
+                  loading: _busy,
+                  expanded: true,
+                  onPressed: _busy ? null : () => _redeemVipKey(state),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: LCButton(
+                  label: '刷新状态',
+                  variant: LCButtonVariant.secondary,
+                  expanded: true,
+                  onPressed: _busy ? null : () => _refreshVipStatus(state),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = GlobalMeowPalette.of(context);
     final state = context.watch<AppState>();
     final user = state.cloud.user;
     final loggedIn = state.cloud.isLoggedIn && user != null;
+    final isVip = state.cloud.isVip;
 
     return Scaffold(
-      appBar: AppBar(
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 10),
-          child: Center(
-            child: LCIconButton(
-              icon: Icons.arrow_back_rounded,
-              size: 38,
-              onPressed: () => Navigator.of(context).pop(),
+      appBar: widget.isGate
+          ? null
+          : AppBar(
+              leading: Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: Center(
+                  child: LCIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    size: 38,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ),
+              ),
+              title: Text(
+                '账号与会员',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.text),
+              ),
             ),
-          ),
-        ),
-        title: Text(
-          '账号与云同步',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.text),
-        ),
-      ),
       body: SafeArea(
         child: LCConstrainedBody(
           maxWidth: 720,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 30),
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 30),
             children: [
-              // Server URL card
-              LCCard(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('同步服务器地址', style: TextStyle(fontSize: 13, color: p.textMuted)),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _serverCtrl,
-                            keyboardType: TextInputType.url,
-                            autocorrect: false,
-                            style: TextStyle(fontSize: 14, color: p.text),
-                            decoration: _dec(p, '例如 https://sync.yourdomain.com'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        LCButton(
-                          label: '保存',
-                          variant: LCButtonVariant.secondary,
-                          onPressed: () => _saveServerUrl(state),
-                        ),
-                      ],
-                    ),
-                  ],
+              if (widget.isGate) ...[
+                const SizedBox(height: 12),
+                Center(
+                  child: GlobalMeowMascotIcon(
+                    size: 74,
+                    borderRadius: 22,
+                    hasMedal: isVip,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 14),
+                Center(
+                  child: Text(
+                    '欢迎来到歪果喵',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                      color: p.text,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Center(
+                  child: Text(
+                    loggedIn ? '请使用卡密激活 VIP 会员以解锁全部学习功能' : '请先登录或注册账号，激活 VIP 后即可开始学习',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: p.textMuted),
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
 
               if (!loggedIn) ...[
                 LCCard(
@@ -369,6 +482,10 @@ class _AccountScreenState extends State<AccountScreen> {
                   ),
                 ),
               ] else ...[
+                // VIP Redeem Card (always shown at top when in gate, or near top when logged in)
+                _buildVipRedeemCard(p, state, isVip),
+                const SizedBox(height: 16),
+
                 // Profile card
                 LCCard(
                   padding: const EdgeInsets.all(18),
@@ -411,22 +528,11 @@ class _AccountScreenState extends State<AccountScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        user.nickname,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    LCBadge(
-                                      text: user.subscription.displayLabel,
-                                      color: user.subscription.isVip ? const Color(0xFFD97706) : p.textMuted,
-                                    ),
-                                  ],
+                                Text(
+                                  user.nickname,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(user.email, style: TextStyle(fontSize: 12.5, color: p.textMuted)),
@@ -448,88 +554,93 @@ class _AccountScreenState extends State<AccountScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
-                      Text('昵称', style: TextStyle(fontSize: 13, color: p.textMuted)),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _nickCtrl,
-                        style: TextStyle(fontSize: 14, color: p.text),
-                        decoration: _dec(p, '输入昵称'),
-                      ),
-                      const SizedBox(height: 12),
-                      Text('个人简介', style: TextStyle(fontSize: 13, color: p.textMuted)),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _bioCtrl,
-                        maxLines: 2,
-                        style: TextStyle(fontSize: 14, color: p.text),
-                        decoration: _dec(p, '写一句学习宣言吧...'),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text('允许出现在排行榜中', style: TextStyle(fontSize: 14.5, color: p.text)),
-                          ),
-                          LCSwitch(value: _lbVisible, onChanged: (v) => setState(() => _lbVisible = v)),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      LCButton(
-                        label: '保存资料',
-                        icon: Icons.check_rounded,
-                        loading: _busy,
-                        expanded: true,
-                        onPressed: _busy ? null : () => _saveProfile(state),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Sync card
-                LCCard(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('云同步设置', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.text)),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('加密同步我的 Google TTS Key', style: TextStyle(fontSize: 14.5, color: p.text)),
-                                Text('使用 AES-256-GCM 密文存储在服务端', style: TextStyle(fontSize: 11.5, color: p.textMuted)),
-                              ],
+                      if (!widget.isGate) ...[
+                        const SizedBox(height: 16),
+                        Text('昵称', style: TextStyle(fontSize: 13, color: p.textMuted)),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: _nickCtrl,
+                          style: TextStyle(fontSize: 14, color: p.text),
+                          decoration: _dec(p, '输入昵称'),
+                        ),
+                        const SizedBox(height: 12),
+                        Text('个人简介', style: TextStyle(fontSize: 13, color: p.textMuted)),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: _bioCtrl,
+                          maxLines: 2,
+                          style: TextStyle(fontSize: 14, color: p.text),
+                          decoration: _dec(p, '写一句学习宣言吧...'),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text('允许出现在排行榜中', style: TextStyle(fontSize: 14.5, color: p.text)),
                             ),
-                          ),
-                          LCSwitch(
-                            value: state.cloud.syncTtsKey,
-                            onChanged: (v) async {
-                              await state.cloud.setSyncPreferences(syncTtsKey: v);
-                              state.notifyCloudChanged();
-                            },
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      LCButton(
-                        label: '立即同步',
-                        icon: Icons.sync_rounded,
-                        loading: _busy,
-                        expanded: true,
-                        onPressed: _busy ? null : () => _syncNow(state),
-                      ),
-                      if (_syncMsg.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Center(child: Text(_syncMsg, style: TextStyle(fontSize: 12, color: p.textMuted))),
+                            LCSwitch(value: _lbVisible, onChanged: (v) => setState(() => _lbVisible = v)),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        LCButton(
+                          label: '保存资料',
+                          icon: Icons.check_rounded,
+                          loading: _busy,
+                          expanded: true,
+                          onPressed: _busy ? null : () => _saveProfile(state),
+                        ),
                       ],
                     ],
                   ),
                 ),
+
+                if (!widget.isGate) ...[
+                  const SizedBox(height: 16),
+                  // Sync card
+                  LCCard(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('云同步设置', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.text)),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('加密同步我的 Google TTS Key', style: TextStyle(fontSize: 14.5, color: p.text)),
+                                  Text('使用 AES-256-GCM 密文存储在服务端', style: TextStyle(fontSize: 11.5, color: p.textMuted)),
+                                ],
+                              ),
+                            ),
+                            LCSwitch(
+                              value: state.cloud.syncTtsKey,
+                              onChanged: (v) async {
+                                await state.cloud.setSyncPreferences(syncTtsKey: v);
+                                state.notifyCloudChanged();
+                              },
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        LCButton(
+                          label: '立即同步',
+                          icon: Icons.sync_rounded,
+                          loading: _busy,
+                          expanded: true,
+                          onPressed: _busy ? null : () => _syncNow(state),
+                        ),
+                        if (_syncMsg.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Center(child: Text(_syncMsg, style: TextStyle(fontSize: 12, color: p.textMuted))),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+
                 const SizedBox(height: 16),
                 LCButton(
                   label: '退出登录',
