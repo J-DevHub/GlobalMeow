@@ -302,6 +302,13 @@ class GlobalMeowDatabase {
     }).toList();
   }
 
+  int _endOfTodayMs() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, 23, 59, 59, 999)
+        .toUtc()
+        .millisecondsSinceEpoch;
+  }
+
   Future<List<WordEntry>> buildStudyQueue({
     required String wordbookId,
     required int dailyNewLimit,
@@ -312,7 +319,7 @@ class GlobalMeowDatabase {
     int extraBatchSize = 10,
   }) async {
     final database = await db;
-    final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final nowMs = _endOfTodayMs();
     final today = await getTodayStats();
     final remainingNew = ignoreDailyLimit
         ? extraBatchSize
@@ -634,7 +641,7 @@ class GlobalMeowDatabase {
 
   Future<StudySummary> getSummary({int dailyGoal = 1}) async {
     final database = await db;
-    final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final nowMs = _endOfTodayMs();
     final total = Sqflite.firstIntValue(
           await database.rawQuery('SELECT COUNT(*) FROM dict.words'),
         ) ??

@@ -299,7 +299,7 @@ class _GoalSettingsPageState extends State<_GoalSettingsPage> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Text(
-            '拖动滑块后点击右上角「保存」生效，并会同步调整当日学习清单。每日达标（新学与复习总量 ≥ 每日新学目标）后会计入连续打卡，连续达标 21 天即可点亮金色传说歪果喵图标与桌面图标，一旦中断立即恢复普通版。',
+            '拖动滑块后点击右上角「保存」生效，并会同步调整当日学习清单。每日达标（新学与复习总量 ≥ 每日新学目标）后会计入连续打卡，连续达标 14 天即可点亮金色传说歪果喵图标与桌面图标，一旦中断立即恢复普通版。',
             style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.5),
           ),
         ),

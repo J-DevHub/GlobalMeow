@@ -59,7 +59,7 @@ class AppState extends ChangeNotifier {
   StudySummary? _summary;
   StudySummary? get summary => _summary;
 
-  static const int medalTargetDays = 21;
+  static const int medalTargetDays = 14;
 
   bool get hasStreakMedal => (_summary?.streakDays ?? 0) >= medalTargetDays;
 
