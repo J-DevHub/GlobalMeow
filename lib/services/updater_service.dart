@@ -82,7 +82,7 @@ class UpdaterService {
               htmlUrl: repoUrl,
               assets: dlUrl.isNotEmpty
                   ? [
-                      ReleaseAsset(
+                      ReleaseAssetInfo(
                         name: 'GlobalMeow-v$latest-android.apk',
                         downloadUrl: dlUrl,
                         size: 0,

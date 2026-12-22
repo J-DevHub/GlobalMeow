@@ -545,13 +545,13 @@ class CloudService {
       );
     }
     if (bio != null || leaderboardVisible != null) {
+      final extBody = <String, dynamic>{};
+      if (bio != null) extBody['bio'] = bio.trim();
+      if (leaderboardVisible != null) extBody['leaderboardVisible'] = leaderboardVisible;
       await _request(
         'PUT',
         '$appPrefix/ext/profile',
-        body: {
-          if (bio != null) 'bio': bio.trim(),
-          if (leaderboardVisible != null) 'leaderboardVisible': leaderboardVisible,
-        },
+        body: extBody,
         auth: true,
       );
     }
