@@ -105,8 +105,8 @@ const adminHTML = `<!doctype html>
       <div class="card">
         <h3>主发信通道 SMTP（支持 QQ / 163 / 126 / Gmail / Resend）</h3>
         <div class="grid">
-          <select id="pProv"><option value="qq">QQ 邮箱 (smtp.qq.com)</option><option value="163">网易 163 (smtp.163.com)</option><option value="126">网易 126 (smtp.126.com)</option><option value="gmail">Gmail (smtp.gmail.com)</option><option value="resend">Resend SMTP</option><option value="custom">自定义</option></select>
-          <input id="pHost" placeholder="SMTP 主机（预设可留空）">
+          <select id="pProv" onchange="applyPreset('p')"><option value="qq">QQ 邮箱 (smtp.qq.com)</option><option value="163">网易 163 (smtp.163.com)</option><option value="126">网易 126 (smtp.126.com)</option><option value="gmail">Gmail (smtp.gmail.com)</option><option value="resend">Resend SMTP</option><option value="custom">自定义</option></select>
+          <input id="pHost" placeholder="SMTP 主机（预设自动填充）">
           <input id="pPort" type="number" placeholder="端口 (465/587)">
           <input id="pUser" placeholder="发信账号邮箱">
           <input id="pPass" type="password" placeholder="授权码（留空保留原值）">
@@ -114,7 +114,7 @@ const adminHTML = `<!doctype html>
         </div>
         <h3 style="margin-top:16px">备用发信通道（主通道失败自动切换）</h3>
         <div class="grid">
-          <select id="fProv"><option value="">不启用</option><option value="qq">QQ 邮箱</option><option value="163">网易 163</option><option value="126">网易 126</option><option value="gmail">Gmail</option><option value="resend">Resend SMTP</option><option value="custom">自定义</option></select>
+          <select id="fProv" onchange="applyPreset('f')"><option value="">不启用</option><option value="qq">QQ 邮箱</option><option value="163">网易 163</option><option value="126">网易 126</option><option value="gmail">Gmail</option><option value="resend">Resend SMTP</option><option value="custom">自定义</option></select>
           <input id="fHost" placeholder="SMTP 主机">
           <input id="fPort" type="number" placeholder="端口">
           <input id="fUser" placeholder="备用发信账号">
@@ -122,10 +122,11 @@ const adminHTML = `<!doctype html>
           <input id="fFrom" placeholder="备用发件地址（可选）">
         </div>
         <div class="row" style="margin-top:14px">
-          <button onclick="saveSettings()">保存设置</button>
+          <button id="saveSmtpBtn" type="button" onclick="saveSettings()">保存设置</button>
           <input id="testMailTo" placeholder="测试收件邮箱">
-          <button class="sec" onclick="testSMTP()">发送测试邮件</button>
+          <button id="testSmtpBtn" type="button" class="sec" onclick="testSMTP()">发送测试邮件</button>
         </div>
+        <div id="smtpMsg" style="margin-top:10px;font-size:13px;font-weight:600"></div>
       </div>
     </div>
 
@@ -232,22 +233,89 @@ async function toggleBan(id,ban){
   loadUsers();
 }
 async function delUser(id){if(!confirm('确认永久删除该用户及其头像与全部同步数据？'))return;await api('/api/v1/admin/users/'+id,{method:'DELETE',headers:H()});loadUsers();}
+const $ = (id) => document.getElementById(id);
+const SMTP_PRESETS = {
+  qq: { host: 'smtp.qq.com', port: 465 },
+  '163': { host: 'smtp.163.com', port: 465 },
+  '126': { host: 'smtp.126.com', port: 465 },
+  gmail: { host: 'smtp.gmail.com', port: 587 },
+  resend: { host: 'smtp.resend.com', port: 465 },
+};
+function applyPreset(prefix){
+  const prov = $(prefix+'Prov').value;
+  const p = SMTP_PRESETS[prov];
+  if (p) {
+    $(prefix+'Host').value = p.host;
+    $(prefix+'Port').value = p.port;
+  } else if (!prov) {
+    $(prefix+'Host').value = '';
+  }
+}
+function setSmtpMsg(text, color){
+  const el = $('smtpMsg');
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = color || '#6b7280';
+}
 async function loadSettings(){
-  const d = await api('/api/v1/admin/settings',{headers:H()});
-  regEnabled.checked=d.regEnabled; regLimit.value=d.regIpDailyLimit; blockedDomains.value=d.blockedEmailDomains;
-  pProv.value=d.smtpPrimary.provider||'qq'; pHost.value=d.smtpPrimary.host||''; pPort.value=d.smtpPrimary.port||465; pUser.value=d.smtpPrimary.user||''; pFrom.value=d.smtpPrimary.from||'';
-  fProv.value=d.smtpFallback.provider||''; fHost.value=d.smtpFallback.host||''; fPort.value=d.smtpFallback.port||465; fUser.value=d.smtpFallback.user||''; fFrom.value=d.smtpFallback.from||'';
+  try{
+    const d = await api('/api/v1/admin/settings',{headers:H()});
+    $('regEnabled').checked=d.regEnabled; $('regLimit').value=d.regIpDailyLimit; $('blockedDomains').value=d.blockedEmailDomains;
+    $('pProv').value=d.smtpPrimary.provider||'qq'; $('pHost').value=d.smtpPrimary.host||''; $('pPort').value=d.smtpPrimary.port||465; $('pUser').value=d.smtpPrimary.user||''; $('pFrom').value=d.smtpPrimary.from||'';
+    $('fProv').value=d.smtpFallback.provider||''; $('fHost').value=d.smtpFallback.host||''; $('fPort').value=d.smtpFallback.port||465; $('fUser').value=d.smtpFallback.user||''; $('fFrom').value=d.smtpFallback.from||'';
+    setSmtpMsg('', '#6b7280');
+  }catch(e){
+    setSmtpMsg('❌ 加载设置失败：'+e.message, '#dc2626');
+    if(String(e.message).includes('登录')||String(e.message).includes('401')) logout();
+  }
 }
 async function saveSettings(){
-  await api('/api/v1/admin/settings',{method:'PUT',headers:H(),body:JSON.stringify({
-    regEnabled:regEnabled.checked, regIpDailyLimit:parseInt(regLimit.value||'3',10), blockedEmailDomains:blockedDomains.value,
-    smtpPrimary:{provider:pProv.value,host:pHost.value,port:parseInt(pPort.value||'465',10),user:pUser.value,pass:pPass.value,from:pFrom.value},
-    smtpFallback:{provider:fProv.value,host:fHost.value,port:parseInt(fPort.value||'465',10),user:fUser.value,pass:fPass.value,from:fFrom.value}
-  })});
-  alert('设置已保存');
+  const btn = $('saveSmtpBtn');
+  btn.disabled = true;
+  btn.textContent = '保存中...';
+  setSmtpMsg('⏳ 正在保存发信与防刷设置...', '#4f46e5');
+  try{
+    const pProvVal = $('pProv').value;
+    const pHostVal = $('pHost').value.trim();
+    const fProvVal = $('fProv').value;
+    const fHostVal = $('fHost').value.trim();
+    await api('/api/v1/admin/settings',{method:'PUT',headers:H(),body:JSON.stringify({
+      regEnabled:$('regEnabled').checked,
+      regIpDailyLimit:parseInt($('regLimit').value||'3',10),
+      blockedEmailDomains:$('blockedDomains').value,
+      smtpPrimary:{provider:pProvVal,host:pHostVal,port:parseInt($('pPort').value||'465',10),user:$('pUser').value.trim(),pass:$('pPass').value,from:$('pFrom').value.trim()},
+      smtpFallback:{provider:fProvVal,host:fHostVal,port:parseInt($('fPort').value||'465',10),user:$('fUser').value.trim(),pass:$('fPass').value,from:$('fFrom').value.trim()}
+    })});
+    $('pPass').value = '';
+    $('fPass').value = '';
+    setSmtpMsg('✅ 设置已保存', '#16a34a');
+  }catch(e){
+    setSmtpMsg('❌ 保存失败：'+e.message, '#dc2626');
+    if(String(e.message).includes('登录')||String(e.message).includes('401')) logout();
+  }finally{
+    btn.disabled = false;
+    btn.textContent = '保存设置';
+  }
 }
 async function testSMTP(){
-  try{const d=await api('/api/v1/admin/smtp/test',{method:'POST',headers:H(),body:JSON.stringify({to:testMailTo.value})});alert('发送成功（通道：'+d.provider+'）');}catch(e){alert('发送失败：'+e.message);}
+  const to = $('testMailTo').value.trim();
+  if(!to || !to.includes('@')){
+    setSmtpMsg('❌ 请先填写正确的测试收件邮箱', '#dc2626');
+    return;
+  }
+  const btn = $('testSmtpBtn');
+  btn.disabled = true;
+  btn.textContent = '发送中...';
+  setSmtpMsg('⏳ 正在连接 SMTP 服务器发送测试邮件（最多等待约 20 秒）...', '#4f46e5');
+  try{
+    const d = await api('/api/v1/admin/smtp/test',{method:'POST',headers:H(),body:JSON.stringify({to})});
+    setSmtpMsg('✅ 发送成功！使用通道：'+(d.provider||'unknown'), '#16a34a');
+  }catch(e){
+    setSmtpMsg('❌ 发送失败：'+e.message, '#dc2626');
+  }finally{
+    btn.disabled = false;
+    btn.textContent = '发送测试邮件';
+  }
 }
 async function exportBackup(){
   const r = await fetch('/api/v1/admin/backup/export',{method:'POST',headers:H(),body:JSON.stringify({passphrase:expPass.value})});
