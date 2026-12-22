@@ -30,7 +30,7 @@ func Open(cfg config.Config) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1)
+	db.SetMaxOpenConns(4)
 
 	s := &Store{DB: db}
 	if err := s.migrate(); err != nil {

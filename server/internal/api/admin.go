@@ -17,11 +17,14 @@ import (
 
 func (s *Server) handleAdminOverview(w http.ResponseWriter, r *http.Request) {
 	var totalUsers, bannedUsers, vipUsers, syncRecords int
-	_ = s.Store.DB.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&totalUsers)
-	_ = s.Store.DB.QueryRow(`SELECT COUNT(*) FROM users WHERE status != 'active'`).Scan(&bannedUsers)
+	_ = s.Store.DB.QueryRow(`SELECT COUNT(*) FROM users WHERE role != 'admin'`).Scan(&totalUsers)
+	_ = s.Store.DB.QueryRow(`SELECT COUNT(*) FROM users WHERE role != 'admin' AND status != 'active'`).Scan(&bannedUsers)
 	now := time.Now().UnixMilli()
 	_ = s.Store.DB.QueryRow(
-		`SELECT COUNT(*) FROM subscriptions WHERE status = 'active' AND plan_code != 'free' AND (plan_code = 'lifetime' OR expires_at IS NULL OR expires_at > ?)`,
+		`SELECT COUNT(*) FROM subscriptions sub
+		 JOIN users u ON u.id = sub.user_id
+		 WHERE u.role != 'admin' AND sub.status = 'active' AND sub.plan_code != 'free'
+		   AND (sub.plan_code = 'lifetime' OR sub.expires_at IS NULL OR sub.expires_at > ?)`,
 		now,
 	).Scan(&vipUsers)
 	_ = s.Store.DB.QueryRow(`SELECT COUNT(*) FROM sync_records`).Scan(&syncRecords)
@@ -40,7 +43,8 @@ func (s *Server) handleAdminListUsers(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	filter := strings.TrimSpace(r.URL.Query().Get("filter")) // all | banned | vip
 
-	query := `SELECT id, email, nickname, bio, avatar_file, role, status, ban_reason, created_at, last_login_at FROM users WHERE 1=1`
+	query := `SELECT id, email, nickname, bio, avatar_file, role, status, ban_reason, created_at, last_login_at
+	          FROM users WHERE role != 'admin'`
 	args := []any{}
 	if q != "" {
 		like := "%" + q + "%"
@@ -57,38 +61,46 @@ func (s *Server) handleAdminListUsers(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "DB_ERROR", "查询用户失败")
 		return
 	}
-	defer rows.Close()
 
-	items := make([]map[string]any, 0)
+	type rawUser struct {
+		id, email, nick, bio, av, role, status, banReason string
+		createdAt                                         int64
+		lastLogin                                         sqlNullInt64
+	}
+	rawUsers := make([]rawUser, 0)
 	for rows.Next() {
-		var id, email, nick, bio, av, role, status, banReason string
-		var createdAt int64
-		var lastLogin sqlNullInt64
-		if err := rows.Scan(&id, &email, &nick, &bio, &av, &role, &status, &banReason, &createdAt, &lastLogin); err != nil {
+		var u rawUser
+		if err := rows.Scan(&u.id, &u.email, &u.nick, &u.bio, &u.av, &u.role, &u.status, &u.banReason, &u.createdAt, &u.lastLogin); err != nil {
 			continue
 		}
-		sub := s.loadUserSubscription(id)
+		rawUsers = append(rawUsers, u)
+	}
+	_ = rows.Close()
+
+	items := make([]map[string]any, 0, len(rawUsers))
+	for _, u := range rawUsers {
+		sub := s.loadUserSubscription(u.id)
 		if filter == "vip" && sub["isVip"] != true {
 			continue
 		}
 		avURL := ""
-		if av != "" {
-			avURL = "/api/v1/avatars/" + av
+		if u.av != "" {
+			avURL = "/api/v1/avatars/" + u.av
 		}
 		var ll any
-		if lastLogin.Valid {
-			ll = lastLogin.Int64
+		if u.lastLogin.Valid {
+			ll = u.lastLogin.Int64
 		}
 		items = append(items, map[string]any{
-			"id":           id,
-			"email":        email,
-			"nickname":     nick,
-			"bio":          bio,
+			"id":           u.id,
+			"email":        u.email,
+			"nickname":     u.nick,
+			"bio":          u.bio,
 			"avatarUrl":    avURL,
-			"role":         role,
-			"status":       status,
-			"banReason":    banReason,
-			"createdAt":    createdAt,
+			"role":         u.role,
+			"status":       u.status,
+			"banReason":    u.banReason,
+			"createdAt":    u.createdAt,
 			"lastLoginAt":  ll,
 			"subscription": sub,
 		})

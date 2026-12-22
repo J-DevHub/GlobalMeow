@@ -242,31 +242,36 @@ func (s *Server) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "DB_ERROR", "加载排行榜失败")
 		return
 	}
-	defer rows.Close()
-
-	list := make([]map[string]any, 0)
-	rank := 1
+	type rawBoard struct {
+		uid, nick, av string
+		score         int
+	}
+	rawRows := make([]rawBoard, 0)
 	for rows.Next() {
-		var uid, nick, av string
-		var score int
-		if err := rows.Scan(&uid, &nick, &av, &score); err != nil {
+		var b rawBoard
+		if err := rows.Scan(&b.uid, &b.nick, &b.av, &b.score); err != nil {
 			continue
 		}
+		rawRows = append(rawRows, b)
+	}
+	_ = rows.Close()
+
+	list := make([]map[string]any, 0, len(rawRows))
+	for i, b := range rawRows {
 		url := ""
-		if av != "" {
-			url = "/api/v1/avatars/" + av
+		if b.av != "" {
+			url = "/api/v1/avatars/" + b.av
 		}
-		sub := s.loadUserSubscription(uid)
+		sub := s.loadUserSubscription(b.uid)
 		list = append(list, map[string]any{
-			"rank":      rank,
-			"userId":    uid,
-			"nickname":  nick,
+			"rank":      i + 1,
+			"userId":    b.uid,
+			"nickname":  b.nick,
 			"avatarUrl": url,
-			"score":     score,
+			"score":     b.score,
 			"isVip":     sub["isVip"],
-			"isMe":      uid == me,
+			"isMe":      b.uid == me,
 		})
-		rank++
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":     true,

@@ -288,17 +288,26 @@ async function triggerUpdate(){
   }
 }
 async function loadUsers(){
-  const d = await api('/api/v1/admin/users?q='+encodeURIComponent(userQ.value)+'&filter='+userFilter.value,{headers:H()});
-  usersBody.innerHTML = d.users.map(u=>{
-    const vip = u.subscription?.isVip ? '<span class="badge vip">'+u.subscription.planCode+'</span>' : '<span class="muted">免费</span>';
-    const st = u.status==='active' ? '<span class="badge ok">正常</span>' : '<span class="badge ban">已封禁</span>';
-    const av = u.avatarUrl ? '<img class="av" src="'+u.avatarUrl+'">' : '<span class="muted">-</span>';
-    return '<tr><td>'+av+'</td><td><b>'+u.nickname+'</b><div class="muted">'+u.email+'</div></td><td>'+st+'</td><td>'+vip+'</td><td class="row">'+
-      '<button class="sec" onclick="grantVip(\''+u.id+'\')">+VIP</button>'+
-      '<button class="sec" onclick="delVip(\''+u.id+'\')">删VIP</button>'+
-      '<button class="sec" onclick="toggleBan(\''+u.id+'\','+(u.status==='active')+')">'+(u.status==='active'?'封禁':'解封')+'</button>'+
-      '<button class="danger" onclick="delUser(\''+u.id+'\')">删除</button></td></tr>';
-  }).join('');
+  const body = document.getElementById('usersBody');
+  try{
+    const d = await api('/api/v1/admin/users?q='+encodeURIComponent(document.getElementById('userQ').value)+'&filter='+document.getElementById('userFilter').value,{headers:H()});
+    if (!d.users || d.users.length === 0) {
+      body.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:24px">暂无注册用户</td></tr>';
+      return;
+    }
+    body.innerHTML = d.users.map(u=>{
+      const vip = u.subscription?.isVip ? '<span class="badge vip">'+u.subscription.planCode+'</span>' : '<span class="muted">免费</span>';
+      const st = u.status==='active' ? '<span class="badge ok">正常</span>' : '<span class="badge ban">已封禁</span>';
+      const av = u.avatarUrl ? '<img class="av" src="'+u.avatarUrl+'">' : '<span class="muted">-</span>';
+      return '<tr><td>'+av+'</td><td><b>'+u.nickname+'</b><div class="muted">'+u.email+'</div></td><td>'+st+'</td><td>'+vip+'</td><td class="row">'+
+        '<button class="sec" onclick="grantVip(\''+u.id+'\')">+VIP</button>'+
+        '<button class="sec" onclick="delVip(\''+u.id+'\')">删VIP</button>'+
+        '<button class="sec" onclick="toggleBan(\''+u.id+'\','+(u.status==='active')+')">'+(u.status==='active'?'封禁':'解封')+'</button>'+
+        '<button class="danger" onclick="delUser(\''+u.id+'\')">删除</button></td></tr>';
+    }).join('');
+  }catch(e){
+    body.innerHTML = '<tr><td colspan="5" style="color:#dc2626;text-align:center;padding:24px">加载失败：'+e.message+'</td></tr>';
+  }
 }
 async function grantVip(id){
   const plan = prompt('输入套餐：vip_monthly / vip_yearly / lifetime','vip_monthly'); if(!plan) return;
