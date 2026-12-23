@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 import 'design_system/design_system.dart';
 import 'screens/account_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/profile_screen.dart';
 import 'screens/stats_screen.dart';
-import 'screens/settings_screen.dart';
 import 'screens/wordbooks_screen.dart';
 import 'state/app_state.dart';
 
@@ -84,6 +84,10 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final ready = context.select<AppState, bool>((s) => s.ready);
     final isLoggedIn = context.select<AppState, bool>((s) => s.cloud.isLoggedIn);
+    final avatarUrl = context.select<AppState, String>((s) {
+      final raw = s.cloud.user?.avatarUrl ?? '';
+      return raw.isNotEmpty ? s.cloud.fullAvatarUrl(raw) : '';
+    });
     final p = GlobalMeowPalette.of(context);
 
     if (!ready) {
@@ -116,7 +120,7 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
       HomeScreen(onOpenWordbooks: () => setState(() => _tab = 1)),
       const WordbooksScreen(),
       const StatsScreen(),
-      const SettingsScreen(),
+      const ProfileScreen(),
     ];
 
     final isTablet = LCResponsive.isTablet(context);
@@ -158,7 +162,13 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
                     const SizedBox(height: 10),
                     _RailItem(icon: Icons.bar_chart_rounded, label: '统计', selected: _tab == 2, onTap: () => setState(() => _tab = 2)),
                     const SizedBox(height: 10),
-                    _RailItem(icon: Icons.tune_rounded, label: '设置', selected: _tab == 3, onTap: () => setState(() => _tab = 3)),
+                    _RailItem(
+                      icon: Icons.person_rounded,
+                      avatarUrl: avatarUrl,
+                      label: '我的',
+                      selected: _tab == 3,
+                      onTap: () => setState(() => _tab = 3),
+                    ),
                   ],
                 ),
               ),
@@ -212,8 +222,9 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
                 onTap: () => setState(() => _tab = 2),
               ),
               _NavItem(
-                icon: Icons.tune_rounded,
-                label: '设置',
+                icon: Icons.person_rounded,
+                avatarUrl: avatarUrl,
+                label: '我的',
                 selected: _tab == 3,
                 onTap: () => setState(() => _tab = 3),
               ),
@@ -227,12 +238,14 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
 
 class _NavItem extends StatelessWidget {
   final IconData icon;
+  final String? avatarUrl;
   final String label;
   final bool selected;
   final VoidCallback onTap;
 
   const _NavItem({
     required this.icon,
+    this.avatarUrl,
     required this.label,
     required this.selected,
     required this.onTap,
@@ -241,6 +254,7 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = GlobalMeowPalette.of(context);
+    final hasAvatar = avatarUrl != null && avatarUrl!.isNotEmpty;
     return GestureDetector(
       onTap: () {
         HapticFeedback.selectionClick();
@@ -260,11 +274,28 @@ class _NavItem extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 21,
-              color: selected ? p.primary : p.textMuted,
-            ),
+            if (hasAvatar)
+              Container(
+                padding: const EdgeInsets.all(1),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? p.primary : p.border,
+                    width: 1.5,
+                  ),
+                ),
+                child: CircleAvatar(
+                  radius: 10,
+                  backgroundColor: p.primarySoft,
+                  backgroundImage: NetworkImage(avatarUrl!),
+                ),
+              )
+            else
+              Icon(
+                icon,
+                size: 21,
+                color: selected ? p.primary : p.textMuted,
+              ),
             if (selected) ...[
               const SizedBox(width: 6),
               Text(
@@ -285,12 +316,14 @@ class _NavItem extends StatelessWidget {
 
 class _RailItem extends StatelessWidget {
   final IconData icon;
+  final String? avatarUrl;
   final String label;
   final bool selected;
   final VoidCallback onTap;
 
   const _RailItem({
     required this.icon,
+    this.avatarUrl,
     required this.label,
     required this.selected,
     required this.onTap,
@@ -299,6 +332,7 @@ class _RailItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = GlobalMeowPalette.of(context);
+    final hasAvatar = avatarUrl != null && avatarUrl!.isNotEmpty;
     return GestureDetector(
       onTap: () {
         HapticFeedback.selectionClick();
@@ -316,7 +350,24 @@ class _RailItem extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 22, color: selected ? p.primary : p.textMuted),
+            if (hasAvatar)
+              Container(
+                padding: const EdgeInsets.all(1),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? p.primary : p.border,
+                    width: 1.5,
+                  ),
+                ),
+                child: CircleAvatar(
+                  radius: 11,
+                  backgroundColor: p.primarySoft,
+                  backgroundImage: NetworkImage(avatarUrl!),
+                ),
+              )
+            else
+              Icon(icon, size: 22, color: selected ? p.primary : p.textMuted),
             const SizedBox(height: 4),
             Text(
               label,

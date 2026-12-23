@@ -176,7 +176,7 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   String _formatExpireDate(int? expiresAtMs, String planCode, bool isVip) {
-    if (!isVip) return '未开通 VIP';
+    if (!isVip) return '未开通钻石会员';
     if (planCode == 'lifetime' || expiresAtMs == null) return '永久有效';
     final dt = DateTime.fromMillisecondsSinceEpoch(expiresAtMs).toLocal();
     return '有效期至 ${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
@@ -216,21 +216,22 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Widget _buildVipStatusChip(GlobalMeowPalette p, AppState state, bool isVip) {
     final user = state.cloud.user!;
+    const diamondColor = Color(0xFF0EA5E9);
     final label = isVip
-        ? (user.subscription.planCode == 'lifetime' ? '永久 VIP' : 'VIP')
-        : '非VIP';
+        ? (user.subscription.planCode == 'lifetime' ? '永久钻石' : '钻石会员')
+        : '普通用户';
     return GestureDetector(
       onTap: () => _showVipRedeemDialog(state),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
           color: isVip
-              ? const Color(0xFFD97706).withValues(alpha: 0.14)
+              ? diamondColor.withValues(alpha: 0.14)
               : p.surfaceAlt,
           borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
           border: Border.all(
             color: isVip
-                ? const Color(0xFFD97706).withValues(alpha: 0.5)
+                ? diamondColor.withValues(alpha: 0.5)
                 : p.border,
           ),
         ),
@@ -239,10 +240,10 @@ class _AccountScreenState extends State<AccountScreen> {
           children: [
             Icon(
               isVip
-                  ? Icons.workspace_premium_rounded
-                  : Icons.workspace_premium_outlined,
+                  ? Icons.diamond_rounded
+                  : Icons.diamond_outlined,
               size: 14,
-              color: isVip ? const Color(0xFFD97706) : p.textMuted,
+              color: isVip ? diamondColor : p.textMuted,
             ),
             const SizedBox(width: 3),
             Text(
@@ -250,7 +251,7 @@ class _AccountScreenState extends State<AccountScreen> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: isVip ? const Color(0xFFD97706) : p.textMuted,
+                color: isVip ? diamondColor : p.textMuted,
               ),
             ),
           ],
@@ -263,6 +264,7 @@ class _AccountScreenState extends State<AccountScreen> {
     final keyCtrl = TextEditingController();
     bool dialogBusy = false;
     String? dialogError;
+    const diamondColor = Color(0xFF0EA5E9);
 
     await showDialog<void>(
       context: context,
@@ -278,7 +280,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     user.subscription.planCode,
                     isVip,
                   )
-                : '未开通 VIP';
+                : '未开通钻石会员';
 
             return AlertDialog(
               backgroundColor: p.surface,
@@ -289,15 +291,15 @@ class _AccountScreenState extends State<AccountScreen> {
                 children: [
                   Icon(
                     isVip
-                        ? Icons.workspace_premium_rounded
-                        : Icons.workspace_premium_outlined,
-                    color: isVip ? const Color(0xFFD97706) : p.textMuted,
+                        ? Icons.diamond_rounded
+                        : Icons.diamond_outlined,
+                    color: isVip ? diamondColor : p.textMuted,
                     size: 24,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      isVip ? 'VIP 会员与续期' : '激活 VIP 会员',
+                      isVip ? '钻石会员与续期' : '兑换钻石会员',
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
@@ -308,7 +310,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   if (user != null)
                     LCBadge(
                       text: user.subscription.displayLabel,
-                      color: isVip ? const Color(0xFFD97706) : p.textMuted,
+                      color: isVip ? diamondColor : p.textMuted,
                     ),
                 ],
               ),
@@ -321,7 +323,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     Text(
                       isVip
                           ? '$expireText · 输入新卡密可自动叠加天数'
-                          : '当前为免费账号，输入卡密激活 VIP 即可解锁全部词库与多端云同步功能。',
+                          : '当前为普通用户，输入卡密兑换钻石会员即可解锁云端语音引擎与全部尊享权益。',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: p.textMuted,
@@ -339,7 +341,7 @@ class _AccountScreenState extends State<AccountScreen> {
                         color: p.text,
                         letterSpacing: 0.6,
                       ),
-                      decoration: _dec(p, '输入 VIP 卡密（例如 GM-XXXX-XXXX-XXXX）'),
+                      decoration: _dec(p, '输入钻石会员卡密（例如 GM-XXXX-XXXX-XXXX）'),
                     ),
                     if (dialogError != null && dialogError!.isNotEmpty) ...[
                       const SizedBox(height: 8),
@@ -373,8 +375,8 @@ class _AccountScreenState extends State<AccountScreen> {
                             }
                             _toast(
                               state.cloud.isVip
-                                  ? 'VIP 状态已生效！'
-                                  : '当前账号暂未开通 VIP',
+                                  ? '钻石会员状态已生效！'
+                                  : '当前账号暂未开通钻石会员',
                             );
                           } catch (e) {
                             setDialogState(() => dialogError = '$e');
@@ -392,14 +394,14 @@ class _AccountScreenState extends State<AccountScreen> {
                 ),
                 LCButton(
                   label: '立即兑换',
-                  icon: Icons.vpn_key_rounded,
+                  icon: Icons.diamond_rounded,
                   loading: dialogBusy,
                   onPressed: dialogBusy
                       ? null
                       : () async {
                           final code = keyCtrl.text.trim();
                           if (code.isEmpty) {
-                            setDialogState(() => dialogError = '请输入 VIP 兑换卡密');
+                            setDialogState(() => dialogError = '请输入钻石会员兑换卡密');
                             return;
                           }
                           setDialogState(() {
@@ -412,7 +414,7 @@ class _AccountScreenState extends State<AccountScreen> {
                             if (ctx.mounted) {
                               Navigator.of(ctx).pop();
                             }
-                            _toast('VIP 卡密兑换成功！');
+                            _toast('钻石会员兑换成功！');
                           } catch (e) {
                             setDialogState(() => dialogError = '$e');
                           } finally {
@@ -655,8 +657,8 @@ class _AccountScreenState extends State<AccountScreen> {
                       if (widget.isGate && !isVip) ...[
                         const SizedBox(height: 16),
                         LCButton(
-                          label: '输入卡密激活 VIP',
-                          icon: Icons.vpn_key_rounded,
+                          label: '输入卡密兑换钻石会员',
+                          icon: Icons.diamond_rounded,
                           expanded: true,
                           onPressed: () => _showVipRedeemDialog(state),
                         ),

@@ -21,7 +21,9 @@ class HomeScreen extends StatelessWidget {
 
     final todayNew = summary?.today.newCount ?? 0;
     final todayReview = summary?.today.reviewCount ?? 0;
-    final targetTotal = state.dailyNewGoal + (summary?.dueWords ?? 0).clamp(0, state.dailyReviewCap);
+    final reviewTarget =
+        (todayReview + (summary?.dueWords ?? 0)).clamp(0, state.dailyReviewCap);
+    final targetTotal = state.dailyNewGoal + reviewTarget;
     final doneTotal = todayNew + todayReview;
     final progress = targetTotal <= 0 ? 0.0 : (doneTotal / targetTotal).clamp(0.0, 1.0);
     final estMins = ((targetTotal - doneTotal).clamp(0, 999) * 0.4).ceil();
@@ -82,6 +84,21 @@ class HomeScreen extends StatelessWidget {
                       .toList(),
                   onChanged: (id) {
                     state.setAccent(id);
+                  },
+                ),
+                const SizedBox(width: 6),
+                LCAudioIconButton(
+                  audio: state.audio,
+                  playbackKey: 'home_accent_preview',
+                  size: 36,
+                  backgroundColor: p.primarySoft,
+                  iconColor: p.primary,
+                  tooltip: '试听当前发音',
+                  onPressed: () {
+                    state.audio.speak(
+                      'Welcome to GlobalMeow, enjoy learning English.',
+                      playbackKey: 'home_accent_preview',
+                    );
                   },
                 ),
               ],
@@ -367,49 +384,6 @@ class HomeScreen extends StatelessWidget {
                     },
                   );
                 },
-              ),
-            ),
-
-            const SizedBox(height: 22),
-
-            // Current accent showcase card
-            LCCard(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                children: [
-                  Text(state.activeAccent.flag, style: const TextStyle(fontSize: 28)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '当前发音：${state.activeAccent.label}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: p.text,
-                          ),
-                        ),
-                        Text(
-                          state.activeAccent.note.isNotEmpty
-                              ? state.activeAccent.note
-                              : state.activeAccent.nativeLabel,
-                          style: TextStyle(fontSize: 12, color: p.textMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  LCIconButton(
-                    icon: Icons.volume_up_rounded,
-                    backgroundColor: p.primarySoft,
-                    iconColor: p.primary,
-                    tooltip: '试听',
-                    onPressed: () {
-                      state.audio.speak('Welcome to GlobalMeow, enjoy learning English.');
-                    },
-                  ),
-                ],
               ),
             ),
           ],

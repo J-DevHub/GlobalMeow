@@ -47,24 +47,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final state = context.watch<AppState>();
 
     return Scaffold(
+      appBar: AppBar(
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 10),
+          child: Center(
+            child: LCIconButton(
+              icon: Icons.arrow_back_rounded,
+              size: 38,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ),
+        ),
+        title: Text(
+          '设置',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: p.text,
+          ),
+        ),
+      ),
       body: SafeArea(
         child: LCConstrainedBody(
           maxWidth: 720,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
             children: [
-              Text(
-                '设置',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                  color: p.text,
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              const _SectionLabel('账号与社交'),
+              const _SectionLabel('账号与同步'),
               LCCard(
                 padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
                 child: _SettingsNavTile(
@@ -74,19 +83,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ? state.cloud.user!.nickname
                       : '账号与云同步',
                   subtitle: state.cloud.isLoggedIn && state.cloud.user != null
-                      ? '自动云同步已开启 · 点击管理资料与会员'
+                      ? '自动云同步已开启 · 点击管理资料与钻石会员'
                       : '登录注册 · 头像资料 · 多端自动同步',
                   trailing: state.cloud.isLoggedIn && state.cloud.user != null
                       ? Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
                             color: state.cloud.isVip
-                                ? const Color(0xFFD97706).withValues(alpha: 0.14)
+                                ? const Color(0xFF0EA5E9).withValues(alpha: 0.14)
                                 : p.surfaceAlt,
                             borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
                             border: Border.all(
                               color: state.cloud.isVip
-                                  ? const Color(0xFFD97706).withValues(alpha: 0.45)
+                                  ? const Color(0xFF0EA5E9).withValues(alpha: 0.45)
                                   : p.border,
                             ),
                           ),
@@ -95,21 +104,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             children: [
                               Icon(
                                 state.cloud.isVip
-                                    ? Icons.workspace_premium_rounded
-                                    : Icons.workspace_premium_outlined,
+                                    ? Icons.diamond_rounded
+                                    : Icons.diamond_outlined,
                                 size: 13,
                                 color: state.cloud.isVip
-                                    ? const Color(0xFFD97706)
+                                    ? const Color(0xFF0EA5E9)
                                     : p.textMuted,
                               ),
                               const SizedBox(width: 3),
                               Text(
-                                state.cloud.isVip ? 'VIP' : '非VIP',
+                                state.cloud.isVip ? '钻石会员' : '普通用户',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                   color: state.cloud.isVip
-                                      ? const Color(0xFFD97706)
+                                      ? const Color(0xFF0EA5E9)
                                       : p.textMuted,
                                 ),
                               ),
@@ -442,11 +451,6 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
                     .toList(),
                 onChanged: (id) async {
                   await state.setAccent(id);
-                  final defaultVoice = GoogleTtsService.defaultVoiceForAccent(
-                    id,
-                    state.googleModel,
-                  );
-                  await state.setGoogleVoice(defaultVoice);
                 },
               ),
               const SizedBox(height: 16),
@@ -454,11 +458,7 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
               const SizedBox(height: 8),
               LCSelect<String>(
                 title: '选择发音音色',
-                value: GoogleTtsService.resolveVoice(
-                  state.accentId,
-                  state.googleModel,
-                  state.googleVoice,
-                ),
+                value: state.voiceForAccent(state.accentId),
                 options: GoogleTtsService.voicesFor(
                   state.accentId,
                   state.googleModel,
@@ -472,7 +472,8 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
                       ),
                     )
                     .toList(),
-                onChanged: (voiceId) => state.setGoogleVoice(voiceId),
+                onChanged: (voiceId) =>
+                    state.setGoogleVoice(voiceId, accentId: state.accentId),
               ),
               const SizedBox(height: 18),
               Row(

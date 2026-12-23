@@ -26,15 +26,29 @@ class StudyScreen extends StatefulWidget {
 class _StudyScreenState extends State<StudyScreen> {
   List<WordEntry> _queue = const [];
   int _index = 0;
+  int _initialTotal = 0;
+  final Set<String> _completedWordIds = <String>{};
+  final Map<String, WordEntry?> _baseWordCache = {};
   bool _isFlipped = false;
   bool _loading = true;
-  int _sessionCompleted = 0;
   bool _persistingSession = true;
 
   @override
   void initState() {
     super.initState();
     _loadQueue();
+  }
+
+  void _prefetchBaseWord(WordEntry word) {
+    if (_baseWordCache.containsKey(word.id)) return;
+    _baseWordCache[word.id] = null;
+    final state = context.read<AppState>();
+    state.database.findBaseWord(word).then((base) {
+      if (!mounted || base == null) return;
+      setState(() {
+        _baseWordCache[word.id] = base;
+      });
+    });
   }
 
   Future<void> _loadQueue({bool ignoreDailyLimit = false}) async {
@@ -48,14 +62,23 @@ class _StudyScreenState extends State<StudyScreen> {
       extraBatchSize: 10,
     );
     if (!mounted) return;
+    final uniqueIds = items.map((w) => w.id).toSet();
     setState(() {
       _queue = items;
       _index = 0;
+      _initialTotal = uniqueIds.length;
+      _completedWordIds.clear();
       _isFlipped = false;
       _loading = false;
     });
-    if (items.isNotEmpty && state.autoPlayAudio) {
-      state.audio.speak(items.first.headword);
+    if (items.isNotEmpty) {
+      _prefetchBaseWord(items.first);
+      if (state.autoPlayAudio) {
+        state.audio.speak(
+          items.first.headword,
+          playbackKey: 'study_word:${items.first.id}',
+        );
+      }
     }
   }
 
@@ -63,13 +86,22 @@ class _StudyScreenState extends State<StudyScreen> {
     if (_index >= _queue.length) return;
     final state = context.read<AppState>();
     final current = _queue[_index];
-    await state.submitReview(current, rating);
+    final res = await state.submitReview(current, rating);
 
     if (!mounted) return;
-    final nextQueue = rating == FsrsRating.again ? [..._queue, current] : _queue;
+    final updatedWord = current.copyWithCard(res.card);
+    final nextQueue = List<WordEntry>.from(_queue);
+    if (!res.graduatedToday) {
+      // Re-insert word that needs another pass in this session (with updated FsrsCard)
+      // a few cards later, without inflating _initialTotal.
+      final insertAt = (_index + 4).clamp(_index + 1, nextQueue.length);
+      nextQueue.insert(insertAt, updatedWord);
+    } else {
+      _completedWordIds.add(current.id);
+    }
+
     final nextIndex = _index + 1;
     setState(() {
-      _sessionCompleted += 1;
       _queue = nextQueue;
       _index = nextIndex;
       _isFlipped = false;
@@ -77,18 +109,27 @@ class _StudyScreenState extends State<StudyScreen> {
 
     if (_persistingSession) {
       final remainingIds = nextIndex < nextQueue.length
-          ? nextQueue.sublist(nextIndex).map((w) => w.id).toList()
+          ? nextQueue.sublist(nextIndex).map((w) => w.id).toSet().toList()
           : const <String>[];
       await state.saveSessionQueue(widget.wordbookId, remainingIds);
     }
 
-    if (nextIndex < nextQueue.length && state.autoPlayAudio) {
-      state.audio.speak(nextQueue[nextIndex].headword);
+    if (nextIndex < nextQueue.length) {
+      final nextWord = nextQueue[nextIndex];
+      _prefetchBaseWord(nextWord);
+      if (state.autoPlayAudio) {
+        state.audio.speak(
+          nextWord.headword,
+          playbackKey: 'study_word:${nextWord.id}',
+        );
+      }
     }
   }
 
   Color _relationColor(String type, GlobalMeowPalette p) {
     switch (type) {
+      case 'base':
+        return p.primary;
       case 'synonym':
         return GlobalMeowColors.good;
       case 'antonym':
@@ -177,7 +218,7 @@ class _StudyScreenState extends State<StudyScreen> {
             ),
             const SizedBox(height: 20),
             Text(
-              _sessionCompleted > 0 ? '本组已完成！' : '今日目标已完成',
+              _completedWordIds.isNotEmpty ? '本组已完成！' : '今日目标已完成',
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
@@ -186,8 +227,8 @@ class _StudyScreenState extends State<StudyScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              _sessionCompleted > 0
-                  ? '本轮完成 $_sessionCompleted 次巩固，FSRS 已为你安排好下次复习时间。'
+              _completedWordIds.isNotEmpty
+                  ? '本轮完成 ${_completedWordIds.length} 词巩固，FSRS 已为你安排好下次复习时间。'
                   : '你已完成今日计划，休息一下，或者再来一组继续挑战！',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14, color: p.textSecondary, height: 1.5),
@@ -224,8 +265,9 @@ class _StudyScreenState extends State<StudyScreen> {
     final word = _queue[_index];
     final card = word.card ?? FsrsCard.initial(word.id);
     final previews = state.fsrs.previewLabels(card);
-    final total = _queue.length;
-    final progress = total <= 0 ? 0.0 : (_index / total).clamp(0.0, 1.0);
+    final total = _initialTotal > 0 ? _initialTotal : _queue.length;
+    final done = _completedWordIds.length.clamp(0, total);
+    final progress = total <= 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
     final phonetic = state.accentId == 'en-US' ? word.phoneticUs : word.phoneticUk;
 
     return LCConstrainedBody(
@@ -239,7 +281,7 @@ class _StudyScreenState extends State<StudyScreen> {
               Expanded(child: LCProgressBar(value: progress, height: 7)),
               const SizedBox(width: 12),
               Text(
-                '${_index + 1} / $total',
+                '$done / $total',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -316,6 +358,7 @@ class _StudyScreenState extends State<StudyScreen> {
     WordEntry word,
     String phonetic,
   ) {
+    final wordAudioKey = 'study_word:${word.id}';
     return LCCard(
       padding: const EdgeInsets.all(28),
       radius: GlobalMeowRadii.xxl,
@@ -355,11 +398,11 @@ class _StudyScreenState extends State<StudyScreen> {
             ),
           ),
           const SizedBox(height: 22),
-          LCChip(
+          LCAudioChip(
+            audio: state.audio,
+            playbackKey: wordAudioKey,
             label: '点击朗读 · ${state.activeAccent.flag}',
-            icon: Icons.volume_up_rounded,
-            selected: true,
-            onTap: () => state.audio.speak(word.headword),
+            onTap: () => state.audio.speak(word.headword, playbackKey: wordAudioKey),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
           ),
           const Spacer(),
@@ -378,6 +421,20 @@ class _StudyScreenState extends State<StudyScreen> {
     WordEntry word,
     String phonetic,
   ) {
+    final wordAudioKey = 'study_word:${word.id}';
+    final baseWord = _baseWordCache[word.id];
+    final combinedRelated = <RelatedWord>[
+      if (baseWord != null &&
+          !word.relatedWords.any(
+            (r) => r.term.toLowerCase() == baseWord.headword.toLowerCase(),
+          ))
+        RelatedWord(
+          term: baseWord.headword,
+          relationType: 'base',
+          noteZh: baseWord.meaningZh,
+        ),
+      ...word.relatedWords,
+    ];
     return LCCard(
       padding: const EdgeInsets.all(22),
       radius: GlobalMeowRadii.xxl,
@@ -410,11 +467,13 @@ class _StudyScreenState extends State<StudyScreen> {
                     ],
                   ),
                 ),
-                LCIconButton(
-                  icon: Icons.volume_up_rounded,
+                LCAudioIconButton(
+                  audio: state.audio,
+                  playbackKey: wordAudioKey,
                   backgroundColor: p.primarySoft,
                   iconColor: p.primary,
-                  onPressed: () => state.audio.speak(word.headword),
+                  onPressed: () =>
+                      state.audio.speak(word.headword, playbackKey: wordAudioKey),
                 ),
               ],
             ),
@@ -492,10 +551,15 @@ class _StudyScreenState extends State<StudyScreen> {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        LCIconButton(
-                          icon: Icons.play_arrow_rounded,
+                        LCAudioIconButton(
+                          audio: state.audio,
+                          playbackKey: 'study_ex:${ex.sentence}',
+                          idleIcon: Icons.play_arrow_rounded,
                           size: 32,
-                          onPressed: () => state.audio.speak(ex.sentence),
+                          onPressed: () => state.audio.speak(
+                            ex.sentence,
+                            playbackKey: 'study_ex:${ex.sentence}',
+                          ),
                         ),
                       ],
                     ),
@@ -503,14 +567,14 @@ class _StudyScreenState extends State<StudyScreen> {
                 ),
               ),
             ],
-            if (word.relatedWords.isNotEmpty) ...[
+            if (combinedRelated.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
                 '相关与相似词汇',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.text),
               ),
               const SizedBox(height: 8),
-              ...word.relatedWords.map(
+              ...combinedRelated.map(
                 (r) => Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Material(
@@ -572,10 +636,14 @@ class _StudyScreenState extends State<StudyScreen> {
                               ),
                             ),
                             const SizedBox(width: 4),
-                            LCIconButton(
-                              icon: Icons.volume_up_rounded,
+                            LCAudioIconButton(
+                              audio: state.audio,
+                              playbackKey: 'study_rel:${r.term}',
                               size: 30,
-                              onPressed: () => state.audio.speak(r.term),
+                              onPressed: () => state.audio.speak(
+                                r.term,
+                                playbackKey: 'study_rel:${r.term}',
+                              ),
                             ),
                             const SizedBox(width: 2),
                             Icon(

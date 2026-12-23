@@ -271,6 +271,7 @@ class SyncEngine {
           'use_cloud_tts': state.useCloudTts,
           'google_model': state.googleModel,
           'google_voice': state.googleVoice,
+          'accent_voices': state.accentVoices,
         },
       });
     }

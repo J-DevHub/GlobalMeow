@@ -61,6 +61,17 @@ class AppState extends ChangeNotifier {
   String _googleVoice = '';
   String get googleVoice => _googleVoice;
 
+  Map<String, String> _accentVoices = const {};
+  Map<String, String> get accentVoices => _accentVoices;
+
+  String voiceForAccent(String accentId) {
+    final saved = _accentVoices[accentId];
+    if (saved != null && saved.trim().isNotEmpty) {
+      return GoogleTtsService.resolveVoice(accentId, _googleModel, saved);
+    }
+    return GoogleTtsService.resolveVoice(accentId, _googleModel, _googleVoice);
+  }
+
   String _proxyUrl = '';
   String get proxyUrl => _proxyUrl;
 
@@ -134,6 +145,23 @@ class AppState extends ChangeNotifier {
     _googleKey = prefs.getString('gcloud_tts_key') ?? '';
     _googleModel = prefs.getString('gcloud_tts_model') ?? GoogleTtsModelOption.defaultModel;
     _googleVoice = prefs.getString('gcloud_tts_voice') ?? '';
+    final rawAccentVoices = prefs.getString('gcloud_tts_accent_voices_json') ?? '';
+    if (rawAccentVoices.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawAccentVoices);
+        if (decoded is Map) {
+          _accentVoices = decoded.map(
+            (k, v) => MapEntry(k.toString(), v.toString()),
+          );
+        }
+      } catch (_) {}
+    }
+    if (_accentVoices.isEmpty && _googleVoice.isNotEmpty) {
+      _accentVoices = {_accentId: _googleVoice};
+    }
+    if (_accentVoices.containsKey(_accentId)) {
+      _googleVoice = _accentVoices[_accentId]!;
+    }
     _proxyUrl = prefs.getString('gcloud_tts_proxy') ?? '';
     _settingsUpdatedAt = prefs.getInt('settings_updated_at') ?? 0;
     _settingsDirty = prefs.getBool('settings_dirty') ?? false;
@@ -196,6 +224,7 @@ class AppState extends ChangeNotifier {
       googleKey: _googleKey,
       googleModel: _googleModel,
       googleVoice: _googleVoice,
+      accentVoices: _accentVoices,
       proxyUrl: _proxyUrl,
     );
     await _loadSavedSessionFromPrefs();
@@ -501,9 +530,20 @@ class AppState extends ChangeNotifier {
       await prefs.setString('gcloud_tts_model', _googleModel);
     }
 
+    final rawVoices = payload['accent_voices'];
+    if (rawVoices is Map) {
+      _accentVoices = rawVoices.map(
+        (k, v) => MapEntry(k.toString(), v.toString()),
+      );
+      await prefs.setString(
+        'gcloud_tts_accent_voices_json',
+        jsonEncode(_accentVoices),
+      );
+    }
+
     final gVoice = payload['google_voice']?.toString();
     if (gVoice != null) {
-      _googleVoice = gVoice;
+      _googleVoice = _accentVoices[_accentId] ?? gVoice;
       await prefs.setString('gcloud_tts_voice', _googleVoice);
     }
 
@@ -511,6 +551,7 @@ class AppState extends ChangeNotifier {
       key: _googleKey,
       modelId: _googleModel,
       voiceName: _googleVoice,
+      accentVoices: _accentVoices,
       proxyUrl: _proxyUrl,
     );
 
@@ -601,9 +642,19 @@ class AppState extends ChangeNotifier {
 
   Future<void> setAccent(String accentId) async {
     _accentId = accentId;
+    // Restore the user's saved voice for this accent (do not reset to default).
+    _googleVoice = _accentVoices[accentId] ?? '';
     await audio.setAccent(accentId);
+    audio.setGoogleConfig(
+      key: _googleKey,
+      modelId: _googleModel,
+      voiceName: _googleVoice,
+      accentVoices: _accentVoices,
+      proxyUrl: _proxyUrl,
+    );
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('accent_id', accentId);
+    await prefs.setString('gcloud_tts_voice', _googleVoice);
     notifyListeners();
     await _markSettingsDirty();
   }
@@ -717,16 +768,26 @@ class AppState extends ChangeNotifier {
     await _markSettingsDirty();
   }
 
-  Future<void> setGoogleVoice(String voiceName) async {
-    _googleVoice = voiceName.trim();
+  Future<void> setGoogleVoice(String voiceName, {String? accentId}) async {
+    final targetAccent = accentId ?? _accentId;
+    final cleanVoice = voiceName.trim();
+    _accentVoices = {..._accentVoices, targetAccent: cleanVoice};
+    if (targetAccent == _accentId) {
+      _googleVoice = cleanVoice;
+    }
     audio.setGoogleConfig(
       key: _googleKey,
       modelId: _googleModel,
       voiceName: _googleVoice,
+      accentVoices: _accentVoices,
       proxyUrl: _proxyUrl,
     );
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('gcloud_tts_voice', _googleVoice);
+    await prefs.setString(
+      'gcloud_tts_accent_voices_json',
+      jsonEncode(_accentVoices),
+    );
     notifyListeners();
     await _markSettingsDirty();
   }
@@ -902,23 +963,29 @@ class AppState extends ChangeNotifier {
     return fresh;
   }
 
-  Future<FsrsCard> submitReview(WordEntry word, FsrsRating rating) async {
-    final isNew = word.card == null || word.card!.reps == 0;
+  Future<({
+    FsrsCard card,
+    bool graduatedToday,
+    bool countedAsNew,
+    bool countedAsReview,
+  })> submitReview(WordEntry word, FsrsRating rating) async {
     final isCorrect = rating.value >= FsrsRating.good.value;
-    final card = await database.recordReview(
+    final res = await database.recordReview(
       word: word,
       rating: rating,
       engine: fsrs,
     );
-    await _recordLocalDeviceDailyDelta(
-      date: GlobalMeowDatabase.todayKey(),
-      isNew: isNew,
-      isCorrect: isCorrect,
-    );
+    if (res.countedAsNew || res.countedAsReview) {
+      await _recordLocalDeviceDailyDelta(
+        date: GlobalMeowDatabase.todayKey(),
+        isNew: res.countedAsNew,
+        isCorrect: isCorrect,
+      );
+    }
     await refresh();
     _studyDirty = true;
     triggerSync();
-    return card;
+    return res;
   }
 
   Future<void> resetAllProgress() async {

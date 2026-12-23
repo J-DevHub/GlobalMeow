@@ -530,20 +530,187 @@ class GlobalMeowDatabase {
     return _hydrateWords(database, rows);
   }
 
-  Future<FsrsCard> recordReview({
+  /// Resolves the likely base/root word (e.g. "flavoring" -> "flavor",
+  /// "happiness" -> "happy", "running" -> "run") from the local dictionary.
+  Future<WordEntry?> findBaseWord(WordEntry word) async {
+    final lower = word.headword.trim().toLowerCase();
+    if (lower.length < 4 || lower.contains(' ') || lower.contains('-')) {
+      return null;
+    }
+
+    final candidates = <String>[];
+    void addCand(String c) {
+      if (c.length >= 3 && c != lower && !candidates.contains(c)) {
+        candidates.add(c);
+      }
+    }
+
+    String undouble(String s) {
+      if (s.length >= 3 && s[s.length - 1] == s[s.length - 2]) {
+        return s.substring(0, s.length - 1);
+      }
+      return s;
+    }
+
+    // Inflectional suffixes (-ing, -ed, -ies, -es, -s, -er, -est)
+    if (lower.endsWith('ing') && lower.length > 5) {
+      final stem = lower.substring(0, lower.length - 3);
+      addCand(stem);
+      addCand('${stem}e');
+      addCand(undouble(stem));
+      if (stem.endsWith('y')) addCand('${stem.substring(0, stem.length - 1)}ie');
+    }
+    if (lower.endsWith('ied') && lower.length > 4) {
+      addCand('${lower.substring(0, lower.length - 3)}y');
+    }
+    if (lower.endsWith('ed') && lower.length > 4) {
+      final stem = lower.substring(0, lower.length - 2);
+      addCand(stem);
+      addCand('${stem}e');
+      addCand(undouble(stem));
+    }
+    if (lower.endsWith('ies') && lower.length > 4) {
+      addCand('${lower.substring(0, lower.length - 3)}y');
+    }
+    if (lower.endsWith('es') && lower.length > 4) {
+      addCand(lower.substring(0, lower.length - 2));
+      addCand(lower.substring(0, lower.length - 1));
+    } else if (lower.endsWith('s') && !lower.endsWith('ss') && lower.length > 4) {
+      addCand(lower.substring(0, lower.length - 1));
+    }
+    if (lower.endsWith('ier') && lower.length > 4) {
+      addCand('${lower.substring(0, lower.length - 3)}y');
+    }
+    if (lower.endsWith('er') && lower.length > 4) {
+      final stem = lower.substring(0, lower.length - 2);
+      addCand(stem);
+      addCand('${stem}e');
+      addCand(undouble(stem));
+    }
+    if (lower.endsWith('iest') && lower.length > 5) {
+      addCand('${lower.substring(0, lower.length - 4)}y');
+    }
+    if (lower.endsWith('est') && lower.length > 5) {
+      final stem = lower.substring(0, lower.length - 3);
+      addCand(stem);
+      addCand('${stem}e');
+      addCand(undouble(stem));
+    }
+
+    // Derivational suffixes (-ily, -ly, -iness, -ness, -ment, -ation, -tion, -sion, -ity, -ful, -less, -able, -ible, -ous, -ive, -al)
+    if (lower.endsWith('ily') && lower.length > 5) {
+      addCand('${lower.substring(0, lower.length - 3)}y');
+    } else if (lower.endsWith('ly') && lower.length > 4) {
+      final stem = lower.substring(0, lower.length - 2);
+      addCand(stem);
+      addCand('${stem}e');
+      if (stem.endsWith('l')) addCand('${stem}e');
+    }
+    if (lower.endsWith('iness') && lower.length > 6) {
+      addCand('${lower.substring(0, lower.length - 5)}y');
+    } else if (lower.endsWith('ness') && lower.length > 6) {
+      addCand(lower.substring(0, lower.length - 4));
+    }
+    if (lower.endsWith('ment') && lower.length > 6) {
+      final stem = lower.substring(0, lower.length - 4);
+      addCand(stem);
+      addCand('${stem}e');
+    }
+    if (lower.endsWith('ation') && lower.length > 7) {
+      final stem = lower.substring(0, lower.length - 5);
+      addCand('${stem}ate');
+      addCand('${stem}e');
+      addCand(stem);
+    } else if (lower.endsWith('tion') && lower.length > 6) {
+      final stem = lower.substring(0, lower.length - 4);
+      addCand('${stem}te');
+      addCand('${stem}t');
+      addCand(stem);
+    }
+    if (lower.endsWith('ity') && lower.length > 5) {
+      final stem = lower.substring(0, lower.length - 3);
+      addCand(stem);
+      addCand('${stem}e');
+      if (stem.endsWith('abil')) {
+        addCand('${stem.substring(0, stem.length - 4)}able');
+      }
+    }
+    for (final suf in const ['ful', 'less', 'able', 'ible', 'ous', 'ive', 'al']) {
+      if (lower.endsWith(suf) && lower.length > suf.length + 3) {
+        final stem = lower.substring(0, lower.length - suf.length);
+        addCand(stem);
+        addCand('${stem}e');
+        if (stem.endsWith('i')) {
+          addCand('${stem.substring(0, stem.length - 1)}y');
+        }
+      }
+    }
+
+    if (candidates.isEmpty) return null;
+
+    final database = await db;
+    final placeholders = List.filled(candidates.length, '?').join(',');
+    final rows = await database.rawQuery(
+      '''
+      SELECT * FROM dict.words
+      WHERE LOWER(headword) IN ($placeholders)
+      ORDER BY
+        CASE WHEN frequency_rank > 0 THEN frequency_rank ELSE 999999 END ASC,
+        LENGTH(headword) ASC
+      LIMIT 1
+      ''',
+      candidates,
+    );
+    if (rows.isEmpty) return null;
+    final hydrated = await _hydrateWords(database, rows);
+    if (hydrated.isEmpty) return null;
+    final found = hydrated.first;
+    if (found.id == word.id) return null;
+    return found;
+  }
+
+  Future<({
+    FsrsCard card,
+    bool graduatedToday,
+    bool countedAsNew,
+    bool countedAsReview,
+  })> recordReview({
     required WordEntry word,
     required FsrsRating rating,
     required FsrsEngine engine,
   }) async {
     final database = await db;
-    final now = DateTime.now().toUtc();
-    final isNew = word.card == null || word.card!.reps == 0;
+    final nowLocal = DateTime.now();
+    final now = nowLocal.toUtc();
+    final todayStartMs =
+        DateTime(nowLocal.year, nowLocal.month, nowLocal.day).millisecondsSinceEpoch;
+    final endOfTodayMs = _endOfTodayMs();
     final prev = word.card ?? FsrsCard.initial(word.id);
     final res = engine.review(prev, rating, now: now);
     final next = res.card;
-    final key = todayKey();
+    final key = todayKey(nowLocal);
+    final graduatedToday = next.dueAt.millisecondsSinceEpoch > endOfTodayMs;
+
+    bool countedAsNew = false;
+    bool countedAsReview = false;
 
     await database.transaction((txn) async {
+      // Check today's prior review logs for this word BEFORE inserting the new log
+      // so each word is counted at most once per day (only when it passes today's queue).
+      final priorTodayLogs = await txn.query(
+        'review_logs',
+        columns: ['state_before', 'scheduled_days'],
+        where: 'word_id = ? AND reviewed_at >= ?',
+        whereArgs: [word.id, todayStartMs],
+        orderBy: 'reviewed_at ASC',
+      );
+      final alreadyGraduatedToday = priorTodayLogs.any(
+        (r) => ((r['scheduled_days'] as int?) ?? 0) >= 1,
+      );
+      final startedAsNewToday = priorTodayLogs.isEmpty
+          ? (prev.state == FsrsState.newCard || prev.reps == 0)
+          : (priorTodayLogs.first['state_before'] == 'new');
+
       await txn.insert(
         'fsrs_cards',
         {
@@ -569,27 +736,37 @@ class GlobalMeowDatabase {
         'reviewed_at': now.millisecondsSinceEpoch,
       });
 
+      final shouldCountWord = graduatedToday && !alreadyGraduatedToday;
+      final newInc = (shouldCountWord && startedAsNewToday) ? 1 : 0;
+      final reviewInc = (shouldCountWord && !startedAsNewToday) ? 1 : 0;
+      final correctInc =
+          (shouldCountWord && rating.value >= FsrsRating.good.value) ? 1 : 0;
+
+      countedAsNew = newInc == 1;
+      countedAsReview = reviewInc == 1;
+
       final existing = await txn.query(
         'daily_stats',
         where: 'date = ?',
         whereArgs: [key],
       );
-      final correctInc = rating.value >= FsrsRating.good.value ? 1 : 0;
       if (existing.isEmpty) {
-        await txn.insert('daily_stats', {
-          'date': key,
-          'new_count': isNew ? 1 : 0,
-          'review_count': isNew ? 0 : 1,
-          'correct_count': correctInc,
-          'study_seconds': 8,
-        });
+        if (shouldCountWord) {
+          await txn.insert('daily_stats', {
+            'date': key,
+            'new_count': newInc,
+            'review_count': reviewInc,
+            'correct_count': correctInc,
+            'study_seconds': 8,
+          });
+        }
       } else {
         final row = existing.first;
         await txn.update(
           'daily_stats',
           {
-            'new_count': (row['new_count'] as int) + (isNew ? 1 : 0),
-            'review_count': (row['review_count'] as int) + (isNew ? 0 : 1),
+            'new_count': (row['new_count'] as int) + newInc,
+            'review_count': (row['review_count'] as int) + reviewInc,
             'correct_count': (row['correct_count'] as int) + correctInc,
             'study_seconds': (row['study_seconds'] as int) + 8,
           },
@@ -599,7 +776,12 @@ class GlobalMeowDatabase {
       }
     });
 
-    return next;
+    return (
+      card: next,
+      graduatedToday: graduatedToday,
+      countedAsNew: countedAsNew,
+      countedAsReview: countedAsReview,
+    );
   }
 
   Future<DailyStats> getTodayStats() async {

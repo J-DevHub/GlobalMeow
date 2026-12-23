@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -16,6 +18,29 @@ typedef CloudTtsSynthesizer = Future<Uint8List?> Function({
   required double speechRate,
   String voice,
 });
+
+enum AudioPhase { idle, loading, playing }
+
+class AudioPlaybackState {
+  final AudioPhase phase;
+  final String key;
+
+  const AudioPlaybackState({
+    this.phase = AudioPhase.idle,
+    this.key = '',
+  });
+
+  static const AudioPlaybackState idle = AudioPlaybackState();
+
+  bool isActiveFor(String targetKey) =>
+      phase != AudioPhase.idle && key == targetKey;
+
+  bool isLoadingFor(String targetKey) =>
+      phase == AudioPhase.loading && key == targetKey;
+
+  bool isPlayingFor(String targetKey) =>
+      phase == AudioPhase.playing && key == targetKey;
+}
 
 class AudioCacheStats {
   final int fileCount;
@@ -38,15 +63,29 @@ class AudioCacheStats {
 
 /// Multi-accent audio engine with priority failover:
 /// 1) Local MP3 cache first (instant replay).
-/// 2) Server VIP Cloud TTS (if enabled by VIP user, no client proxy needed).
+/// 2) Server Diamond Cloud TTS (if enabled by Diamond member, no client proxy needed).
 /// 3) User's custom TTS providers in priority order (with optional HTTP proxy).
 /// 4) Built-in offline system TTS fallback.
+///
+/// On Android, local/cloud MP3 playback uses native MediaPlayer + LoudnessEnhancer
+/// bound strictly to our player's audioSessionId (+10 dB in-app boost without
+/// touching the system volume slider).
 class AudioService {
+  static const MethodChannel _loudChannel =
+      MethodChannel('app.globalmeow/loud_player');
+  static const int _androidGainMb = 1000; // +10 dB in-app loudness boost
+
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _player = AudioPlayer();
 
+  /// Live playback status for UI loading spinners & animated speaker icons.
+  final ValueNotifier<AudioPlaybackState> playbackState =
+      ValueNotifier<AudioPlaybackState>(AudioPlaybackState.idle);
+
   bool _ttsInitialized = false;
   bool _playerConfigured = false;
+  bool _loudChannelBound = false;
+  StreamSubscription<void>? _playerCompleteSub;
   List<Map<String, String>> _voices = const [];
 
   double _speechRate = 0.48;
@@ -57,6 +96,7 @@ class AudioService {
   String _googleKey = '';
   String _googleModel = GoogleTtsModelOption.defaultModel;
   String _googleVoice = '';
+  Map<String, String> _accentVoices = const {};
   String _proxyUrl = '';
   int _speakSeq = 0;
   String _lastSource = '';
@@ -64,7 +104,7 @@ class AudioService {
   /// Optional UI callback wired at app root to surface notices globally.
   void Function(String message)? onNotice;
 
-  /// Optional callback to synthesize audio via Server VIP Cloud TTS.
+  /// Optional callback to synthesize audio via Server Diamond Cloud TTS.
   CloudTtsSynthesizer? cloudSynthesizer;
 
   String get currentAccentId => _currentAccentId;
@@ -75,11 +115,25 @@ class AudioService {
   String get googleKey => _googleKey;
   String get googleModel => _googleModel;
   String get googleVoice => _googleVoice;
+  Map<String, String> get accentVoices => _accentVoices;
   String get proxyUrl => _proxyUrl;
   String get lastSource => _lastSource;
   bool get hasGoogleKey =>
       _googleKey.trim().isNotEmpty ||
       _customProviders.any((p) => p.enabled && p.apiKey.trim().isNotEmpty);
+
+  /// Returns the preferred voice configured for [accentId], falling back to
+  /// legacy [_googleVoice] (if it matches that accent) or the accent default.
+  String voiceForAccent(String accentId, {String? modelId}) {
+    final model = (modelId != null && modelId.trim().isNotEmpty)
+        ? modelId.trim()
+        : _googleModel;
+    final perAccent = _accentVoices[accentId];
+    if (perAccent != null && perAccent.trim().isNotEmpty) {
+      return GoogleTtsService.resolveVoice(accentId, model, perAccent);
+    }
+    return GoogleTtsService.resolveVoice(accentId, model, _googleVoice);
+  }
 
   Future<void> init({
     String? accentId,
@@ -90,6 +144,7 @@ class AudioService {
     String? googleKey,
     String? googleModel,
     String? googleVoice,
+    Map<String, String>? accentVoices,
     String? proxyUrl,
   }) async {
     if (accentId != null) _currentAccentId = accentId;
@@ -102,10 +157,34 @@ class AudioService {
       _googleModel = googleModel.trim();
     }
     if (googleVoice != null) _googleVoice = googleVoice.trim();
+    if (accentVoices != null) _accentVoices = Map.of(accentVoices);
     if (proxyUrl != null) _proxyUrl = proxyUrl.trim();
 
+    _bindLoudChannel();
     await _configurePlayer();
     await _initTts();
+  }
+
+  void _bindLoudChannel() {
+    if (_loudChannelBound || kIsWeb || !Platform.isAndroid) return;
+    _loudChannelBound = true;
+    _loudChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onComplete') {
+        final args = call.arguments;
+        final seq = (args is Map) ? (args['seq'] as int? ?? 0) : 0;
+        if (seq == _speakSeq) {
+          _setPlaybackState(AudioPlaybackState.idle);
+        }
+      }
+    });
+  }
+
+  void _setPlaybackState(AudioPlaybackState next) {
+    if (playbackState.value.phase == next.phase &&
+        playbackState.value.key == next.key) {
+      return;
+    }
+    playbackState.value = next;
   }
 
   Future<void> _configurePlayer() async {
@@ -130,6 +209,9 @@ class AudioService {
           ),
         ),
       );
+      _playerCompleteSub ??= _player.onPlayerComplete.listen((_) {
+        _setPlaybackState(AudioPlaybackState.idle);
+      });
       _playerConfigured = true;
     } catch (e) {
       debugPrint('AudioPlayer configure warning: $e');
@@ -141,6 +223,15 @@ class AudioService {
     try {
       await _tts.awaitSpeakCompletion(false);
       await _tts.setVolume(1.0);
+      _tts.setCompletionHandler(() {
+        _setPlaybackState(AudioPlaybackState.idle);
+      });
+      _tts.setCancelHandler(() {
+        _setPlaybackState(AudioPlaybackState.idle);
+      });
+      _tts.setErrorHandler((_) {
+        _setPlaybackState(AudioPlaybackState.idle);
+      });
       if (!kIsWeb && Platform.isIOS) {
         await _tts.setIosAudioCategory(
           IosTextToSpeechAudioCategory.playback,
@@ -188,16 +279,23 @@ class AudioService {
     _proxyUrl = proxyUrl.trim();
   }
 
+  void setAccentVoices(Map<String, String> voices) {
+    _accentVoices = Map.of(voices);
+  }
+
   void setGoogleConfig({
     required String key,
     required String modelId,
     String? voiceName,
+    Map<String, String>? accentVoices,
     required String proxyUrl,
   }) {
     _googleKey = key.trim();
-    _googleModel =
-        modelId.trim().isEmpty ? GoogleTtsModelOption.defaultModel : modelId.trim();
+    _googleModel = modelId.trim().isEmpty
+        ? GoogleTtsModelOption.defaultModel
+        : modelId.trim();
     if (voiceName != null) _googleVoice = voiceName.trim();
+    if (accentVoices != null) _accentVoices = Map.of(accentVoices);
     _proxyUrl = proxyUrl.trim();
   }
 
@@ -210,19 +308,18 @@ class AudioService {
     return dir;
   }
 
-  String _cacheKey(String accentId, String text) {
-    final resolvedVoice =
-        GoogleTtsService.resolveVoice(accentId, _googleModel, _googleVoice);
+  String _cacheKey(String accentId, String text, String resolvedVoice) {
     final normalized =
-        'gcloud_g9|$_googleModel|$resolvedVoice|$accentId|${text.trim().toLowerCase()}';
+        'gcloud_g14|$_googleModel|$resolvedVoice|$accentId|${text.trim().toLowerCase()}';
     final digest = sha1.convert(utf8.encode(normalized)).toString();
     final safeAccent = accentId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
     return '${safeAccent}_$digest.mp3';
   }
 
-  Future<File> _cacheFileFor(String accentId, String text) async {
+  Future<File> _cacheFileFor(
+      String accentId, String text, String resolvedVoice) async {
     final dir = await _cacheDir();
-    return File(p.join(dir.path, _cacheKey(accentId, text)));
+    return File(p.join(dir.path, _cacheKey(accentId, text, resolvedVoice)));
   }
 
   Future<AudioCacheStats> getCacheStats() async {
@@ -277,46 +374,90 @@ class AudioService {
     return null;
   }
 
-  Future<String> speak(String text, {String? accentId}) async {
+  Future<void> _playFileBoosted(
+    File file, {
+    required double playbackRate,
+    required int reqSeq,
+    required String pKey,
+  }) async {
+    if (reqSeq != _speakSeq) return;
+    _setPlaybackState(AudioPlaybackState(phase: AudioPhase.playing, key: pKey));
+
+    if (!kIsWeb && Platform.isAndroid) {
+      _bindLoudChannel();
+      try {
+        await _loudChannel.invokeMethod('play', {
+          'path': file.path,
+          'rate': playbackRate.clamp(0.7, 1.4),
+          'gainMb': _androidGainMb,
+          'seq': reqSeq,
+        });
+        return;
+      } catch (e) {
+        debugPrint('Android loud_player fallback to audioplayers: $e');
+      }
+    }
+
+    await _configurePlayer();
+    await _player.setVolume(1.0);
+    await _player.setPlaybackRate(playbackRate.clamp(0.75, 1.35));
+    await _player.play(DeviceFileSource(file.path), volume: 1.0);
+  }
+
+  Future<String> speak(
+    String text, {
+    String? accentId,
+    String? playbackKey,
+  }) async {
     final content = text.trim();
     if (content.isEmpty) return '';
 
     final reqSeq = ++_speakSeq;
     final chosenAccent = accentId ?? _currentAccentId;
+    final pKey = playbackKey ?? '$chosenAccent|$content';
+    final resolvedVoice = voiceForAccent(chosenAccent);
 
-    await stop();
+    await stop(clearState: false);
 
     // 1. Check local MP3 cache first (instant replay even without network)
     final enabledCustom = _customProviders
         .where((p) => p.enabled && p.apiKey.trim().isNotEmpty)
         .toList();
-    final hasOnlineEngine =
-        (_useCloudTts && cloudSynthesizer != null) || enabledCustom.isNotEmpty;
+    final hasOnlineEngine = !_preferOfflineTts &&
+        ((_useCloudTts && cloudSynthesizer != null) ||
+            enabledCustom.isNotEmpty);
 
     if (!kIsWeb && hasOnlineEngine) {
       try {
-        await _configurePlayer();
-        final file = await _cacheFileFor(chosenAccent, content);
+        final file = await _cacheFileFor(chosenAccent, content, resolvedVoice);
         if (file.existsSync() && (await file.length()) > 256) {
-          await _player.setVolume(1.0);
-          await _player.setPlaybackRate((_speechRate / 0.48).clamp(0.75, 1.35));
-          await _player.play(DeviceFileSource(file.path), volume: 1.0);
+          await _playFileBoosted(
+            file,
+            playbackRate: (_speechRate / 0.48).clamp(0.75, 1.35),
+            reqSeq: reqSeq,
+            pKey: pKey,
+          );
           _lastSource = '本地缓存秒播';
           return _lastSource;
         }
 
-        // 2. Priority 1: Server VIP Cloud TTS (no proxy needed)
+        // Network synthesis needed -> show loading spinner immediately
+        _setPlaybackState(
+          AudioPlaybackState(phase: AudioPhase.loading, key: pKey),
+        );
+
+        // 2. Priority 1: Server Diamond Cloud TTS (no proxy needed)
         if (_useCloudTts && cloudSynthesizer != null) {
           try {
             final bytes = await cloudSynthesizer!(
               text: content,
               accentId: chosenAccent,
               speechRate: _speechRate,
-              voice: _googleVoice,
+              voice: resolvedVoice,
             );
             if (reqSeq != _speakSeq) return _lastSource;
             if (bytes != null && bytes.isNotEmpty) {
-              await _writeAndPlayCache(file, bytes, reqSeq);
+              await _writeAndPlayCache(file, bytes, reqSeq, pKey);
               _lastSource = '云端语音引擎';
               return _lastSource;
             }
@@ -329,19 +470,23 @@ class AudioService {
         for (final provider in enabledCustom) {
           if (reqSeq != _speakSeq) return _lastSource;
           if (provider.provider == 'google') {
+            final providerModel =
+                provider.model.isNotEmpty ? provider.model : _googleModel;
+            final providerVoice = _accentVoices[chosenAccent]?.isNotEmpty == true
+                ? _accentVoices[chosenAccent]!
+                : (provider.voice.isNotEmpty ? provider.voice : resolvedVoice);
             final res = await GoogleTtsService.synthesizeMp3(
               text: content,
               accentId: chosenAccent,
               speechRate: _speechRate,
               apiKey: provider.apiKey,
-              modelId: provider.model.isNotEmpty ? provider.model : _googleModel,
-              voiceNameOverride:
-                  provider.voice.isNotEmpty ? provider.voice : _googleVoice,
+              modelId: providerModel,
+              voiceNameOverride: providerVoice,
               proxyUrl: _proxyUrl,
             );
             if (reqSeq != _speakSeq) return _lastSource;
             if (res.ok) {
-              await _writeAndPlayCache(file, res.bytes!, reqSeq);
+              await _writeAndPlayCache(file, res.bytes!, reqSeq, pKey);
               _lastSource = '${provider.name} (${res.sourceLabel})';
               return _lastSource;
             }
@@ -353,19 +498,29 @@ class AudioService {
     }
 
     // 4. Priority 3: Built-in offline system TTS fallback
+    if (reqSeq != _speakSeq) return _lastSource;
+    _setPlaybackState(AudioPlaybackState(phase: AudioPhase.playing, key: pKey));
     await _speakOfflineFallback(content, chosenAccent);
     _lastSource = '离线系统语音';
     return _lastSource;
   }
 
-  Future<void> _writeAndPlayCache(File file, Uint8List bytes, int reqSeq) async {
+  Future<void> _writeAndPlayCache(
+    File file,
+    Uint8List bytes,
+    int reqSeq,
+    String pKey,
+  ) async {
     final tmp = File('${file.path}.tmp');
     await tmp.writeAsBytes(bytes, flush: true);
     await tmp.rename(file.path);
     if (reqSeq != _speakSeq) return;
-    await _player.setVolume(1.0);
-    await _player.setPlaybackRate(1.0);
-    await _player.play(DeviceFileSource(file.path), volume: 1.0);
+    await _playFileBoosted(
+      file,
+      playbackRate: 1.0,
+      reqSeq: reqSeq,
+      pKey: pKey,
+    );
   }
 
   Future<void> _speakOfflineFallback(String content, String accentId) async {
@@ -374,7 +529,9 @@ class AudioService {
     try {
       await _tts.stop();
       final matched = _findMatchingVoice(accent);
-      if (matched != null && matched['name'] != null && matched['locale'] != null) {
+      if (matched != null &&
+          matched['name'] != null &&
+          matched['locale'] != null) {
         await _tts.setVoice({
           'name': matched['name']!,
           'locale': matched['locale']!,
@@ -388,10 +545,19 @@ class AudioService {
       await _tts.speak(content);
     } catch (e) {
       debugPrint('TTS fallback speak error: $e');
+      _setPlaybackState(AudioPlaybackState.idle);
     }
   }
 
-  Future<void> stop() async {
+  Future<void> stop({bool clearState = true}) async {
+    if (clearState) {
+      _setPlaybackState(AudioPlaybackState.idle);
+    }
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        await _loudChannel.invokeMethod('stop');
+      } catch (_) {}
+    }
     try {
       await _player.stop();
     } catch (_) {}

@@ -245,7 +245,7 @@ class _SocialScreenState extends State<SocialScreen> {
                                     ),
                                     if (e.isVip) ...[
                                       const SizedBox(width: 6),
-                                      const LCBadge(text: 'VIP', color: Color(0xFFD97706)),
+                                      const LCBadge(text: '钻石', color: Color(0xFF0EA5E9)),
                                     ],
                                   ],
                                 ),

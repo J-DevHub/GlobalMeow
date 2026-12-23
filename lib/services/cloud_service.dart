@@ -27,16 +27,16 @@ class CloudSubscription {
   }
 
   String get displayLabel {
-    if (!isVip) return '免费版';
+    if (!isVip) return '普通用户';
     switch (planCode) {
       case 'lifetime':
-        return '永久 VIP';
+        return '永久钻石';
       case 'vip_yearly':
-        return '年度 VIP';
+        return '年度钻石';
       case 'vip_monthly':
-        return '月度 VIP';
+        return '月度钻石';
       default:
-        return 'VIP 会员';
+        return '钻石会员';
     }
   }
 }

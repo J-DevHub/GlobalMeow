@@ -269,7 +269,7 @@ class GoogleTtsService {
       'audioConfig': {
         'audioEncoding': 'MP3',
         'speakingRate': _speakingRate(speechRate),
-        'volumeGainDb': 9.0,
+        'volumeGainDb': 14.0,
       },
     });
 

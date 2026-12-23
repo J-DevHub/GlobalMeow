@@ -3,6 +3,11 @@ package app.globalmeow.app
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.media.PlaybackParams
+import android.media.audiofx.LoudnessEnhancer
+import android.os.Build
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -18,10 +23,16 @@ class MainActivity : FlutterActivity() {
         private const val UPDATER_METHOD_CHANNEL = "app.globalmeow/updater"
         private const val UPDATER_PROGRESS_CHANNEL = "app.globalmeow/updater_progress"
         private const val LAUNCHER_ICON_CHANNEL = "app.globalmeow/launcher_icon"
+        private const val LOUD_PLAYER_CHANNEL = "app.globalmeow/loud_player"
     }
 
     @Volatile
     private var progressSink: EventChannel.EventSink? = null
+
+    private var loudPlayerChannel: MethodChannel? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var loudnessEnhancer: LoudnessEnhancer? = null
+    private var activePlaySeq: Int = 0
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -74,6 +85,106 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        val lpChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            LOUD_PLAYER_CHANNEL
+        )
+        loudPlayerChannel = lpChannel
+        lpChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "play" -> {
+                    val path = call.argument<String>("path")
+                    val rate = (call.argument<Double>("rate") ?: 1.0).toFloat().coerceIn(0.6f, 1.5f)
+                    val gainMb = (call.argument<Int>("gainMb") ?: 1000).coerceIn(0, 1500)
+                    val seq = call.argument<Int>("seq") ?: 0
+                    if (path.isNullOrBlank()) {
+                        result.error("INVALID_PATH", "Audio file path is empty", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        playLoudFile(path, rate, gainMb, seq)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        releaseLoudPlayer()
+                        result.error("PLAY_FAILED", e.message, null)
+                    }
+                }
+                "stop" -> {
+                    releaseLoudPlayer()
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun playLoudFile(path: String, rate: Float, gainMb: Int, seq: Int) {
+        releaseLoudPlayer()
+        activePlaySeq = seq
+        val mp = MediaPlayer().apply {
+            setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            setDataSource(path)
+            setVolume(1.0f, 1.0f)
+            prepare()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && kotlin.math.abs(rate - 1.0f) > 0.01f) {
+                try {
+                    playbackParams = PlaybackParams().setSpeed(rate)
+                } catch (_: Exception) {}
+            }
+            setOnCompletionListener {
+                val finishedSeq = activePlaySeq
+                releaseLoudPlayer()
+                runOnUiThread {
+                    loudPlayerChannel?.invokeMethod("onComplete", mapOf("seq" to finishedSeq))
+                }
+            }
+            setOnErrorListener { _, _, _ ->
+                val failedSeq = activePlaySeq
+                releaseLoudPlayer()
+                runOnUiThread {
+                    loudPlayerChannel?.invokeMethod("onComplete", mapOf("seq" to failedSeq))
+                }
+                true
+            }
+        }
+        mediaPlayer = mp
+        if (gainMb > 0) {
+            try {
+                val enhancer = LoudnessEnhancer(mp.audioSessionId)
+                enhancer.setTargetGain(gainMb)
+                enhancer.enabled = true
+                loudnessEnhancer = enhancer
+            } catch (_: Exception) {
+                // Device audio HAL may not support LoudnessEnhancer; fall back to normal 1.0 volume.
+            }
+        }
+        mp.start()
+    }
+
+    private fun releaseLoudPlayer() {
+        try {
+            loudnessEnhancer?.enabled = false
+            loudnessEnhancer?.release()
+        } catch (_: Exception) {}
+        loudnessEnhancer = null
+        try {
+            mediaPlayer?.stop()
+        } catch (_: Exception) {}
+        try {
+            mediaPlayer?.release()
+        } catch (_: Exception) {}
+        mediaPlayer = null
+    }
+
+    override fun onDestroy() {
+        releaseLoudPlayer()
+        super.onDestroy()
     }
 
     private fun switchLauncherIcon(useGold: Boolean) {

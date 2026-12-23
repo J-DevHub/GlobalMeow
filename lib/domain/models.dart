@@ -59,6 +59,8 @@ class RelatedWord {
 
   String get relationLabel {
     switch (relationType) {
+      case 'base':
+        return '原词';
       case 'synonym':
         return '近义';
       case 'antonym':
@@ -107,6 +109,25 @@ class WordEntry {
     this.relatedWords = const [],
     this.card,
   });
+
+  WordEntry copyWithCard(FsrsCard? nextCard) {
+    return WordEntry(
+      id: id,
+      langCode: langCode,
+      contentType: contentType,
+      headword: headword,
+      phoneticUk: phoneticUk,
+      phoneticUs: phoneticUs,
+      partOfSpeech: partOfSpeech,
+      meaningZh: meaningZh,
+      definitionEn: definitionEn,
+      frequencyRank: frequencyRank,
+      tags: tags,
+      examples: examples,
+      relatedWords: relatedWords,
+      card: nextCard,
+    );
+  }
 }
 
 enum FsrsState { newCard, learning, review, relearning }

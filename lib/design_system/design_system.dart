@@ -5,4 +5,5 @@ export 'lc_chip.dart';
 export 'lc_select.dart';
 export 'lc_progress.dart';
 export 'lc_mascot.dart';
+export 'lc_audio_indicator.dart';
 export 'responsive.dart';
