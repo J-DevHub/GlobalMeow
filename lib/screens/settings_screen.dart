@@ -1605,6 +1605,7 @@ class _AboutSettingsPageState extends State<_AboutSettingsPage> {
       if (!mounted) return;
       showLCDialog<void>(
         context: context,
+        barrierDismissible: false,
         child: _UpdateDialogContent(result: result),
       );
     } catch (e) {
@@ -1811,84 +1812,88 @@ class _UpdateDialogContentState extends State<_UpdateDialogContent> {
     final r = widget.result;
     final apk = r.preferredApk;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(
-              r.hasUpdate ? Icons.new_releases_rounded : Icons.check_circle_rounded,
-              color: r.hasUpdate ? p.primary : GlobalMeowColors.good,
-              size: 26,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                r.hasUpdate ? '发现新版本 ${r.tagName}' : '已是最新版本',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.text),
+    return PopScope(
+      canPop: !_downloading,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                r.hasUpdate ? Icons.new_releases_rounded : Icons.check_circle_rounded,
+                color: r.hasUpdate ? p.primary : GlobalMeowColors.good,
+                size: 26,
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          r.hasRelease
-              ? '当前版本 v${r.currentVersion} · 最新版本 v${r.latestVersion}'
-              : '暂无可用更新包，当前版本为 v${r.currentVersion}',
-          style: TextStyle(fontSize: 13, color: p.textMuted),
-        ),
-        if (r.hasUpdate && r.notes.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Container(
-            constraints: const BoxConstraints(maxHeight: 140),
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: p.surfaceAlt,
-              borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
-            ),
-            child: SingleChildScrollView(
-              child: Text(r.notes, style: TextStyle(fontSize: 12, color: p.textSecondary)),
-            ),
-          ),
-        ],
-        if (_downloading) ...[
-          const SizedBox(height: 16),
-          LCProgressBar(value: _progress / 100.0, height: 8),
-          const SizedBox(height: 6),
-          Text(
-            _phase == 'installing' ? '正在调起系统安装器...' : '正在下载更新包... $_progress%',
-            style: TextStyle(fontSize: 12, color: p.textSecondary),
-          ),
-        ],
-        if (_error != null) ...[
-          const SizedBox(height: 10),
-          Text(_error!, style: const TextStyle(fontSize: 12, color: GlobalMeowColors.again)),
-        ],
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: LCButton(
-                label: '关闭',
-                variant: LCButtonVariant.ghost,
-                onPressed: _downloading ? null : () => Navigator.of(context).pop(),
-              ),
-            ),
-            if (r.hasUpdate && apk != null) ...[
               const SizedBox(width: 10),
               Expanded(
-                child: LCButton(
-                  label: _downloading ? '下载中...' : '立即更新',
-                  loading: _downloading,
-                  onPressed: _downloading ? null : () => _startUpdate(apk.downloadUrl),
+                child: Text(
+                  r.hasUpdate ? '发现新版本 ${r.tagName}' : '已是最新版本',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.text),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            r.hasRelease
+                ? '当前版本 v${r.currentVersion} · 最新版本 v${r.latestVersion}'
+                : '暂无可用更新包，当前版本为 v${r.currentVersion}',
+            style: TextStyle(fontSize: 13, color: p.textMuted),
+          ),
+          if (r.hasUpdate && r.notes.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              constraints: const BoxConstraints(maxHeight: 140),
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: p.surfaceAlt,
+                borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+              ),
+              child: SingleChildScrollView(
+                child: Text(r.notes, style: TextStyle(fontSize: 12, color: p.textSecondary)),
+              ),
+            ),
           ],
-        ),
-      ],
+          if (_downloading) ...[
+            const SizedBox(height: 16),
+            LCProgressBar(value: _progress / 100.0, height: 8),
+            const SizedBox(height: 6),
+            Text(
+              _phase == 'installing' ? '正在调起系统安装器...' : '正在下载更新包... $_progress%（请勿退出，完成后自动安装）',
+              style: TextStyle(fontSize: 12, color: p.textSecondary),
+            ),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, style: const TextStyle(fontSize: 12, color: GlobalMeowColors.again)),
+          ],
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              if (!_downloading)
+                Expanded(
+                  child: LCButton(
+                    label: '关闭',
+                    variant: LCButtonVariant.ghost,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ),
+              if (r.hasUpdate && apk != null) ...[
+                if (!_downloading) const SizedBox(width: 10),
+                Expanded(
+                  child: LCButton(
+                    label: _downloading ? '下载中 $_progress%...' : '立即更新',
+                    loading: _downloading,
+                    onPressed: _downloading ? null : () => _startUpdate(apk.downloadUrl),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

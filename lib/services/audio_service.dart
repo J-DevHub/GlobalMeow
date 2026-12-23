@@ -122,6 +122,12 @@ class AudioService {
             usageType: AndroidUsageType.media,
             audioFocus: AndroidAudioFocus.gain,
           ),
+          iOS: AudioContextIOS(
+            category: AVAudioSessionCategory.playback,
+            options: const {
+              AVAudioSessionOptions.duckOthers,
+            },
+          ),
         ),
       );
       _playerConfigured = true;
@@ -135,6 +141,16 @@ class AudioService {
     try {
       await _tts.awaitSpeakCompletion(false);
       await _tts.setVolume(1.0);
+      if (!kIsWeb && Platform.isIOS) {
+        await _tts.setIosAudioCategory(
+          IosTextToSpeechAudioCategory.playback,
+          [
+            IosTextToSpeechAudioCategoryOptions.defaultToSpeaker,
+            IosTextToSpeechAudioCategoryOptions.duckOthers,
+          ],
+          IosTextToSpeechAudioMode.spokenAudio,
+        );
+      }
       final raw = await _tts.getVoices;
       if (raw is List) {
         _voices = raw
@@ -198,7 +214,7 @@ class AudioService {
     final resolvedVoice =
         GoogleTtsService.resolveVoice(accentId, _googleModel, _googleVoice);
     final normalized =
-        'gcloud|$_googleModel|$resolvedVoice|$accentId|${text.trim().toLowerCase()}';
+        'gcloud_g9|$_googleModel|$resolvedVoice|$accentId|${text.trim().toLowerCase()}';
     final digest = sha1.convert(utf8.encode(normalized)).toString();
     final safeAccent = accentId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
     return '${safeAccent}_$digest.mp3';
