@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/database.dart';
 import '../domain/fsrs.dart';
 import '../domain/models.dart';
+import '../domain/tts_provider.dart';
 import '../services/audio_service.dart';
 import '../services/cloud_service.dart';
 import '../services/google_tts_service.dart';
@@ -42,6 +43,15 @@ class AppState extends ChangeNotifier {
   bool _preferOfflineTts = false;
   bool get preferOfflineTts => _preferOfflineTts;
 
+  bool _useCloudTts = false;
+  bool get useCloudTts => cloud.isVip && _useCloudTts;
+
+  List<TtsProviderEntry> _customTtsProviders = const [];
+  List<TtsProviderEntry> get customTtsProviders => _customTtsProviders;
+
+  int _ttsProvidersUpdatedAt = 0;
+  int get ttsProvidersUpdatedAt => _ttsProvidersUpdatedAt;
+
   String _googleKey = '';
   String get googleKey => _googleKey;
 
@@ -54,7 +64,9 @@ class AppState extends ChangeNotifier {
   String _proxyUrl = '';
   String get proxyUrl => _proxyUrl;
 
-  bool get hasGoogleKey => _googleKey.trim().isNotEmpty;
+  bool get hasGoogleKey =>
+      _googleKey.trim().isNotEmpty ||
+      _customTtsProviders.any((p) => p.enabled && p.apiKey.trim().isNotEmpty);
 
   ThemeMode _themeMode = ThemeMode.system;
   ThemeMode get themeMode => _themeMode;
@@ -127,6 +139,29 @@ class AppState extends ChangeNotifier {
     _settingsDirty = prefs.getBool('settings_dirty') ?? false;
     _lastResetAtMs = prefs.getInt('last_reset_at_ms') ?? 0;
     _resetDirty = prefs.getBool('reset_dirty') ?? false;
+    _ttsProvidersUpdatedAt = prefs.getInt('tts_providers_updated_at') ?? 0;
+
+    final rawProviders = prefs.getString('custom_tts_providers_json') ?? '';
+    _customTtsProviders = TtsProviderEntry.decodeList(rawProviders);
+    // Seamlessly migrate legacy single Google TTS Key into the custom providers list
+    if (_customTtsProviders.isEmpty && _googleKey.trim().isNotEmpty) {
+      _customTtsProviders = [
+        TtsProviderEntry(
+          id: 'tts_legacy_google',
+          name: 'Google Cloud TTS',
+          provider: 'google',
+          enabled: true,
+          apiKey: _googleKey.trim(),
+          model: _googleModel,
+          voice: _googleVoice,
+        ),
+      ];
+      await prefs.setString(
+        'custom_tts_providers_json',
+        TtsProviderEntry.encodeList(_customTtsProviders),
+      );
+    }
+
     final tm = prefs.getString('theme_mode') ?? 'system';
     _themeMode = tm == 'dark'
         ? ThemeMode.dark
@@ -134,23 +169,45 @@ class AppState extends ChangeNotifier {
             ? ThemeMode.light
             : ThemeMode.system;
 
+    await cloud.init();
+    _useCloudTts = prefs.getBool('use_cloud_tts') ?? cloud.isVip;
+
+    audio.cloudSynthesizer = ({
+      required String text,
+      required String accentId,
+      required double speechRate,
+      String voice = '',
+    }) async {
+      if (!cloud.isVip) return null;
+      return cloud.synthesizeCloudTts(
+        text: text,
+        accentId: accentId,
+        speechRate: speechRate,
+        voice: voice,
+      );
+    };
+
     await audio.init(
       accentId: _accentId,
       speechRate: _speechRate,
       preferOfflineTts: _preferOfflineTts,
+      useCloudTts: useCloudTts,
+      customProviders: _customTtsProviders,
       googleKey: _googleKey,
       googleModel: _googleModel,
       googleVoice: _googleVoice,
       proxyUrl: _proxyUrl,
     );
-    await cloud.init();
     await _loadSavedSessionFromPrefs();
     await refresh();
     _ready = true;
     notifyListeners();
 
     if (cloud.isLoggedIn) {
-      cloud.fetchMe().then((_) => notifyListeners()).catchError((_) {});
+      cloud.fetchMe().then((_) {
+        audio.setUseCloudTts(useCloudTts);
+        notifyListeners();
+      }).catchError((_) {});
       startSyncHeartbeat();
       triggerSync(immediate: true);
     }
@@ -183,6 +240,7 @@ class AppState extends ChangeNotifier {
 
   /// Called after login, register, or logout to manage automatic sync lifecycle.
   void onAuthChanged() {
+    audio.setUseCloudTts(useCloudTts);
     if (cloud.isLoggedIn) {
       startSyncHeartbeat();
       triggerSync(immediate: true, forceFullPush: cloud.lastPushAtMs == 0);
@@ -431,6 +489,12 @@ class AppState extends ChangeNotifier {
       await prefs.setBool('prefer_offline_tts', _preferOfflineTts);
     }
 
+    if (payload['use_cloud_tts'] is bool) {
+      _useCloudTts = payload['use_cloud_tts'] as bool;
+      await prefs.setBool('use_cloud_tts', _useCloudTts);
+      audio.setUseCloudTts(useCloudTts);
+    }
+
     final gModel = payload['google_model']?.toString();
     if (gModel != null && gModel.isNotEmpty) {
       _googleModel = gModel;
@@ -454,6 +518,56 @@ class AppState extends ChangeNotifier {
     _settingsDirty = false;
     await prefs.setInt('settings_updated_at', _settingsUpdatedAt);
     await prefs.setBool('settings_dirty', false);
+  }
+
+  Future<void> setUseCloudTts(bool value) async {
+    if (value && !cloud.isVip) return;
+    _useCloudTts = value;
+    audio.setUseCloudTts(useCloudTts);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('use_cloud_tts', _useCloudTts);
+    notifyListeners();
+    await _markSettingsDirty();
+  }
+
+  Future<void> saveCustomTtsProviders(List<TtsProviderEntry> providers) async {
+    _customTtsProviders = List.of(providers);
+    _ttsProvidersUpdatedAt = DateTime.now().millisecondsSinceEpoch;
+    _ttsKeyDirty = true;
+    audio.setCustomProviders(_customTtsProviders);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'custom_tts_providers_json',
+      TtsProviderEntry.encodeList(_customTtsProviders),
+    );
+    await prefs.setInt('tts_providers_updated_at', _ttsProvidersUpdatedAt);
+    notifyListeners();
+    triggerSync();
+  }
+
+  Future<void> applySyncedCustomTtsProviders(
+    List<TtsProviderEntry> providers,
+    int remoteUpdatedAt,
+  ) async {
+    _customTtsProviders = List.of(providers);
+    _ttsProvidersUpdatedAt = remoteUpdatedAt;
+    _ttsKeyDirty = false;
+    audio.setCustomProviders(_customTtsProviders);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'custom_tts_providers_json',
+      TtsProviderEntry.encodeList(_customTtsProviders),
+    );
+    await prefs.setInt('tts_providers_updated_at', _ttsProvidersUpdatedAt);
+    notifyListeners();
+  }
+
+  Future<void> setProxyUrl(String proxyUrl) async {
+    _proxyUrl = proxyUrl.trim();
+    audio.setProxyUrl(_proxyUrl);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('gcloud_tts_proxy', _proxyUrl);
+    notifyListeners();
   }
 
   Future<void> refresh() async {

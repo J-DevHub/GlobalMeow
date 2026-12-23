@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import '../data/database.dart';
+import '../domain/tts_provider.dart';
 import '../state/app_state.dart';
 
 class SyncSummary {
@@ -140,6 +141,25 @@ class SyncEngine {
           }
           break;
 
+        case 'secrets.tts_providers':
+          final remoteTs =
+              (payload['providers_updated_at'] as num?)?.toInt() ?? recUpdatedAt;
+          final rawList = (payload['providers'] as List?) ?? const [];
+          final parsed = rawList
+              .whereType<Map>()
+              .map((m) => TtsProviderEntry.fromJson(m.cast<String, dynamic>()))
+              .where((e) => e.id.isNotEmpty)
+              .toList();
+          if (state.ttsProvidersUpdatedAt == 0 ||
+              remoteTs > state.ttsProvidersUpdatedAt) {
+            await state.applySyncedCustomTtsProviders(
+              parsed,
+              remoteTs > 0 ? remoteTs : nowMs,
+            );
+            pulledCount++;
+          }
+          break;
+
         case 'secrets.tts_keys':
           final apiKey = (payload['api_key'] ?? '').toString();
           if (apiKey.isNotEmpty) {
@@ -248,26 +268,29 @@ class SyncEngine {
           'daily_review_cap': state.dailyReviewCap,
           'auto_play_audio': state.autoPlayAudio,
           'prefer_offline_tts': state.preferOfflineTts,
+          'use_cloud_tts': state.useCloudTts,
           'google_model': state.googleModel,
           'google_voice': state.googleVoice,
         },
       });
     }
 
-    // 2c. Encrypted TTS key (always synced automatically when configured)
-    if (state.hasGoogleKey && (state.ttsKeyDirty || isInitialPush)) {
+    // 2c. Encrypted custom TTS providers list (synced automatically across devices)
+    if (state.ttsKeyDirty ||
+        (isInitialPush && state.customTtsProviders.isNotEmpty)) {
+      final ts =
+          state.ttsProvidersUpdatedAt > 0 ? state.ttsProvidersUpdatedAt : nowMs;
       changes.add({
-        'namespace': 'secrets.tts_keys',
+        'namespace': 'secrets.tts_providers',
         'lang_code': 'global',
-        'entity_id': 'google_cloud_tts',
-        'updated_at': nowMs,
+        'entity_id': 'custom_tts_list',
+        'updated_at': ts,
         'deleted': false,
         'schema_version': 1,
         'payload': {
-          'api_key': state.googleKey,
-          'model_id': state.googleModel,
-          'voice': state.googleVoice,
-          'proxy_url': state.proxyUrl,
+          'providers_updated_at': ts,
+          'providers':
+              state.customTtsProviders.map((e) => e.toJson()).toList(),
         },
       });
     }

@@ -488,7 +488,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 const SizedBox(height: 6),
                 Center(
                   child: Text(
-                    loggedIn ? '点击昵称旁的 VIP 标识或下方按钮输入卡密激活会员' : '请先登录或注册账号，激活 VIP 后即可开始学习',
+                    '请先登录或注册账号，即可开始背单词与多端同步',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, color: p.textMuted),
                   ),

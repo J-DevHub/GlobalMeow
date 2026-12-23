@@ -83,7 +83,7 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final ready = context.select<AppState, bool>((s) => s.ready);
-    final isVip = context.select<AppState, bool>((s) => s.cloud.isVip);
+    final isLoggedIn = context.select<AppState, bool>((s) => s.cloud.isLoggedIn);
     final p = GlobalMeowPalette.of(context);
 
     if (!ready) {
@@ -108,7 +108,7 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
       );
     }
 
-    if (!isVip) {
+    if (!isLoggedIn) {
       return const AccountScreen(isGate: true);
     }
 

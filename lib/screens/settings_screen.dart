@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../design_system/design_system.dart';
 import '../domain/models.dart';
+import '../domain/tts_provider.dart';
 import '../services/google_tts_service.dart';
 import '../services/updater_service.dart';
 import '../state/app_state.dart';
@@ -138,10 +139,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.record_voice_over_rounded,
                       iconColor: const Color(0xFF2E9C94),
                       title: '语音与口音',
-                      subtitle: !state.preferOfflineTts && !state.hasGoogleKey
-                          ? '${state.activeAccent.flag} ${state.activeAccent.label} · 未配置 Google TTS Key'
-                          : '${state.activeAccent.flag} ${state.activeAccent.label} · ${(state.speechRate * 2).toStringAsFixed(1)}x',
+                      subtitle: '${state.activeAccent.flag} ${state.activeAccent.label} · ${(state.speechRate * 2).toStringAsFixed(1)}x',
                       onTap: () => _push(const _AudioSettingsPage()),
+                    ),
+                    const Divider(indent: 58),
+                    _SettingsNavTile(
+                      icon: Icons.graphic_eq_rounded,
+                      iconColor: const Color(0xFF6366F1),
+                      title: '语音引擎',
+                      subtitle: state.useCloudTts
+                          ? '云端语音引擎优先'
+                          : state.customTtsProviders.any((e) => e.enabled)
+                              ? '自定义 TTS (${state.customTtsProviders.where((e) => e.enabled).length} 个已启用)'
+                              : '离线系统语音',
+                      onTap: () => _push(const _TtsEngineSettingsPage()),
+                    ),
+                    const Divider(indent: 58),
+                    _SettingsNavTile(
+                      icon: Icons.lan_rounded,
+                      iconColor: const Color(0xFF0EA5E9),
+                      title: '网络代理',
+                      subtitle: state.proxyUrl.isNotEmpty ? state.proxyUrl : '未配置（直连 / 系统 VPN）',
+                      onTap: () => _push(const _ProxySettingsPage()),
                     ),
                   ],
                 ),
@@ -375,147 +394,6 @@ class _AudioSettingsPage extends StatefulWidget {
 class _AudioSettingsPageState extends State<_AudioSettingsPage> {
   String _status = '';
   bool _playing = false;
-  bool _obscureKey = true;
-  bool _savingConfig = false;
-  late final TextEditingController _keyController;
-  late final TextEditingController _proxyController;
-  late String _modelId;
-
-  @override
-  void initState() {
-    super.initState();
-    final state = context.read<AppState>();
-    _keyController = TextEditingController(text: state.googleKey);
-    _proxyController = TextEditingController(text: state.proxyUrl);
-    _modelId = state.googleModel;
-  }
-
-  @override
-  void dispose() {
-    _keyController.dispose();
-    _proxyController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _saveGoogleConfig(AppState state) async {
-    if (_savingConfig) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final proxyText = _proxyController.text.trim();
-    final check = GoogleTtsService.validateProxy(proxyText);
-    if (check == 'UNSUPPORTED_NODE_URI') {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('请先在 v2rayNG/NekoBox 启动该节点，此处填本地 HTTP 代理（如 127.0.0.1:10809）或留空走系统 VPN'),
-        ),
-      );
-      return;
-    }
-    if (check == 'UNSUPPORTED_SOCKS') {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('请填写 HTTP 代理端口（如 127.0.0.1:10809 或 7890），或留空走系统 VPN'),
-        ),
-      );
-      return;
-    }
-    if (check == 'INVALID_PROXY') {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('代理地址格式无效，示例：127.0.0.1:10809')),
-      );
-      return;
-    }
-
-    setState(() => _savingConfig = true);
-    await state.setGoogleConfig(
-      key: _keyController.text,
-      modelId: _modelId,
-      proxyUrl: proxyText,
-    );
-    if (!mounted) return;
-    setState(() => _savingConfig = false);
-    final configured = _keyController.text.trim().isNotEmpty;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(configured ? '已保存 Google Cloud TTS 配置' : '已清空 Google Cloud TTS Key'),
-      ),
-    );
-  }
-
-  void _showGoogleTutorialDialog() {
-    final p = GlobalMeowPalette.of(context);
-    showLCDialog<void>(
-      context: context,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.menu_book_rounded, color: p.primary, size: 22),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Google Cloud TTS 申请与代理说明',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: p.text,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'WaveNet 模型每月包含 400 万字符免费额度，Neural2 每月 100 万字符免费，搭配本地 MP3 缓存，个人背单词完全用不完。',
-              style: TextStyle(fontSize: 13, color: p.textSecondary, height: 1.5),
-            ),
-            const SizedBox(height: 14),
-            const _TutorialStep(
-              step: '1',
-              title: '打开 Google Cloud 控制台',
-              detail: '访问 console.cloud.google.com，创建一个项目并关联结算账户（免费额度内不会扣费）。',
-            ),
-            const _TutorialStep(
-              step: '2',
-              title: '启用 Text-to-Speech API',
-              detail: '在「API 和服务 → 库」中搜索 Cloud Text-to-Speech API，点击「启用」。',
-            ),
-            const _TutorialStep(
-              step: '3',
-              title: '创建 API 密钥',
-              detail: '在「API 和服务 → 凭据」点击「创建凭据 → API 密钥」，复制生成的密钥粘贴到下方（建议限制仅允许调用 Text-to-Speech API）。',
-            ),
-            const _TutorialStep(
-              step: '4',
-              title: '代理配置（国内网络必看）',
-              detail: '如果你已开启 v2rayNG / NekoBox / Clash 的 VPN 模式，代理地址可留空直接连通；若只开启局部代理，请填写本地 HTTP 代理地址（如 http://127.0.0.1:10809 或 127.0.0.1:7890）。',
-            ),
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: p.surfaceAlt,
-                borderRadius: BorderRadius.circular(GlobalMeowRadii.sm),
-              ),
-              child: Text(
-                '提示：API Key 与代理地址仅保存在你的本地设备中，不会上传到任何第三方服务器。',
-                style: TextStyle(fontSize: 11.5, color: p.textMuted, height: 1.4),
-              ),
-            ),
-            const SizedBox(height: 16),
-            LCButton(
-              label: '我知道了',
-              expanded: true,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   Future<void> _preview(AppState state) async {
     if (_playing) return;
@@ -531,33 +409,6 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
     });
   }
 
-  InputDecoration _inputDecoration(
-    GlobalMeowPalette p, {
-    required String hint,
-    Widget? suffixIcon,
-  }) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(fontSize: 13, color: p.textMuted),
-      filled: true,
-      fillColor: p.surfaceAlt,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
-        borderSide: BorderSide(color: p.border),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
-        borderSide: BorderSide(color: p.border),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
-        borderSide: BorderSide(color: p.primary, width: 1.5),
-      ),
-      suffixIcon: suffixIcon,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = GlobalMeowPalette.of(context);
@@ -566,120 +417,6 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
     return _SettingsSubPageScaffold(
       title: '语音与口音',
       children: [
-        LCCard(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    'Google Cloud TTS 配置',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.text),
-                  ),
-                  const SizedBox(width: 8),
-                  LCBadge(
-                    text: state.hasGoogleKey ? '已配置' : '未配置',
-                    color: state.hasGoogleKey ? GlobalMeowColors.good : GlobalMeowColors.hard,
-                  ),
-                  const Spacer(),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _showGoogleTutorialDialog,
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.help_outline_rounded, size: 19, color: p.primary),
-                          const SizedBox(width: 3),
-                          Text(
-                            '申请教程',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: p.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text('API Key', style: TextStyle(fontSize: 13, color: p.textMuted)),
-              const SizedBox(height: 6),
-              TextField(
-                controller: _keyController,
-                obscureText: _obscureKey,
-                autocorrect: false,
-                enableSuggestions: false,
-                style: TextStyle(fontSize: 14, color: p.text),
-                decoration: _inputDecoration(
-                  p,
-                  hint: '粘贴你的 Google Cloud API Key',
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscureKey ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                      size: 20,
-                      color: p.textMuted,
-                    ),
-                    onPressed: () => setState(() => _obscureKey = !_obscureKey),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text('语音模型', style: TextStyle(fontSize: 13, color: p.textMuted)),
-              const SizedBox(height: 6),
-              LCSelect<String>(
-                title: '选择 Google 语音模型',
-                value: _modelId,
-                options: GoogleTtsModelOption.all
-                    .map(
-                      (m) => LCSelectOption<String>(
-                        value: m.id,
-                        label: m.label,
-                        subtitle: m.subtitle,
-                        icon: Icons.graphic_eq_rounded,
-                      ),
-                    )
-                    .toList(),
-                onChanged: (id) => setState(() => _modelId = id),
-              ),
-              const SizedBox(height: 14),
-              Text('HTTP 代理（可选）', style: TextStyle(fontSize: 13, color: p.textMuted)),
-              const SizedBox(height: 6),
-              TextField(
-                controller: _proxyController,
-                autocorrect: false,
-                enableSuggestions: false,
-                keyboardType: TextInputType.url,
-                style: TextStyle(fontSize: 14, color: p.text),
-                decoration: _inputDecoration(
-                  p,
-                  hint: '留空走系统 VPN，或填 127.0.0.1:10809',
-                  suffixIcon: _proxyController.text.isNotEmpty
-                      ? IconButton(
-                          icon: Icon(Icons.clear_rounded, size: 18, color: p.textMuted),
-                          onPressed: () => setState(() => _proxyController.clear()),
-                        )
-                      : null,
-                ),
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: 14),
-              LCButton(
-                label: _savingConfig ? '保存中...' : '保存配置',
-                icon: Icons.check_rounded,
-                loading: _savingConfig,
-                expanded: true,
-                onPressed: () => _saveGoogleConfig(state),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
         LCCard(
           padding: const EdgeInsets.all(18),
           child: Column(
@@ -713,7 +450,7 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
                 },
               ),
               const SizedBox(height: 16),
-              Text('发音音色（免费层级）', style: TextStyle(fontSize: 13, color: p.textMuted)),
+              Text('发音音色', style: TextStyle(fontSize: 13, color: p.textMuted)),
               const SizedBox(height: 8),
               LCSelect<String>(
                 title: '选择发音音色',
@@ -773,31 +510,6 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '仅使用离线系统语音',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: p.text),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '关闭时使用 Google Cloud TTS 并自动缓存本地',
-                          style: TextStyle(fontSize: 11, color: p.textMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  LCSwitch(
-                    value: state.preferOfflineTts,
-                    onChanged: state.setPreferOfflineTts,
-                  ),
-                ],
-              ),
               const SizedBox(height: 16),
               LCButton(
                 label: _playing ? '播放中...' : '试听',
@@ -816,6 +528,711 @@ class _AudioSettingsPageState extends State<_AudioSettingsPage> {
                   ),
                 ),
               ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TtsEngineSettingsPage extends StatefulWidget {
+  const _TtsEngineSettingsPage();
+
+  @override
+  State<_TtsEngineSettingsPage> createState() => _TtsEngineSettingsPageState();
+}
+
+class _TtsEngineSettingsPageState extends State<_TtsEngineSettingsPage> {
+  void _toast(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  InputDecoration _inputDec(GlobalMeowPalette p, String hint, {Widget? suffix}) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(fontSize: 13, color: p.textMuted),
+      filled: true,
+      fillColor: p.surfaceAlt,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+        borderSide: BorderSide(color: p.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+        borderSide: BorderSide(color: p.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+        borderSide: BorderSide(color: p.primary, width: 1.5),
+      ),
+      suffixIcon: suffix,
+    );
+  }
+
+  void _showGoogleTutorialDialog() {
+    final p = GlobalMeowPalette.of(context);
+    showLCDialog<void>(
+      context: context,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.menu_book_rounded, color: p.primary, size: 22),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Google Cloud TTS 申请说明',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: p.text),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'WaveNet 模型每月包含 400 万字符免费额度，Neural2 每月 100 万字符免费，搭配本地 MP3 缓存，个人背单词完全够用。',
+              style: TextStyle(fontSize: 13, color: p.textSecondary, height: 1.5),
+            ),
+            const SizedBox(height: 14),
+            const _TutorialStep(
+              step: '1',
+              title: '打开 Google Cloud 控制台',
+              detail: '访问 console.cloud.google.com，创建一个项目并关联结算账户（免费额度内不会扣费）。',
+            ),
+            const _TutorialStep(
+              step: '2',
+              title: '启用 Text-to-Speech API',
+              detail: '在「API 和服务 → 库」中搜索 Cloud Text-to-Speech API，点击「启用」。',
+            ),
+            const _TutorialStep(
+              step: '3',
+              title: '创建 API 密钥',
+              detail: '在「API 和服务 → 凭据」点击「创建凭据 → API 密钥」，复制生成的密钥粘贴到下方。',
+            ),
+            const _TutorialStep(
+              step: '4',
+              title: '配置网络代理（如需要）',
+              detail: '如网络环境无法直连 Google，请前往「设置 → 网络代理」填写本地 HTTP 代理或开启系统 VPN。',
+            ),
+            const SizedBox(height: 14),
+            LCButton(
+              label: '我知道了',
+              expanded: true,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showProviderEditor(
+    AppState state, {
+    TtsProviderEntry? editing,
+    int? editIndex,
+  }) async {
+    final nameCtrl = TextEditingController(text: editing?.name ?? '');
+    final keyCtrl = TextEditingController(text: editing?.apiKey ?? '');
+    String provider = editing?.provider ?? 'google';
+    String model = editing?.model ?? GoogleTtsModelOption.defaultModel;
+    bool obscure = true;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final p = GlobalMeowPalette.of(ctx);
+            return AlertDialog(
+              backgroundColor: p.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(GlobalMeowRadii.xl),
+              ),
+              title: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      editing == null ? '添加自定义 TTS' : '编辑自定义 TTS',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: p.text),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: _showGoogleTutorialDialog,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.help_outline_rounded, size: 17, color: p.primary),
+                        const SizedBox(width: 3),
+                        Text('教程', style: TextStyle(fontSize: 12, color: p.primary, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 380,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('服务商', style: TextStyle(fontSize: 12.5, color: p.textMuted)),
+                      const SizedBox(height: 6),
+                      LCSelect<String>(
+                        title: '选择 TTS 服务商',
+                        value: provider,
+                        options: TtsProviderOption.all
+                            .map((o) => LCSelectOption<String>(
+                                  value: o.id,
+                                  label: o.label,
+                                  icon: Icons.graphic_eq_rounded,
+                                ))
+                            .toList(),
+                        onChanged: (v) => setDialogState(() => provider = v),
+                      ),
+                      const SizedBox(height: 12),
+                      Text('名称备注', style: TextStyle(fontSize: 12.5, color: p.textMuted)),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: nameCtrl,
+                        style: TextStyle(fontSize: 14, color: p.text),
+                        decoration: _inputDec(p, '例如 Google Key #1'),
+                      ),
+                      const SizedBox(height: 12),
+                      Text('语音模型', style: TextStyle(fontSize: 12.5, color: p.textMuted)),
+                      const SizedBox(height: 6),
+                      LCSelect<String>(
+                        title: '选择语音模型',
+                        value: model,
+                        options: GoogleTtsModelOption.all
+                            .map((m) => LCSelectOption<String>(
+                                  value: m.id,
+                                  label: m.label,
+                                  subtitle: m.subtitle,
+                                  icon: Icons.graphic_eq_rounded,
+                                ))
+                            .toList(),
+                        onChanged: (v) => setDialogState(() => model = v),
+                      ),
+                      const SizedBox(height: 12),
+                      Text('API Key', style: TextStyle(fontSize: 12.5, color: p.textMuted)),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: keyCtrl,
+                        obscureText: obscure,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        style: TextStyle(fontSize: 14, color: p.text),
+                        decoration: _inputDec(
+                          p,
+                          '粘贴 API Key（自动加密云同步）',
+                          suffix: IconButton(
+                            icon: Icon(
+                              obscure ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                              size: 20,
+                              color: p.textMuted,
+                            ),
+                            onPressed: () => setDialogState(() => obscure = !obscure),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actionsPadding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('取消'),
+                ),
+                LCButton(
+                  label: '保存',
+                  icon: Icons.check_rounded,
+                  onPressed: () async {
+                    final apiKey = keyCtrl.text.trim();
+                    if (apiKey.isEmpty) {
+                      _toast('请填写 API Key');
+                      return;
+                    }
+                    final list = List<TtsProviderEntry>.of(state.customTtsProviders);
+                    final name = nameCtrl.text.trim().isNotEmpty
+                        ? nameCtrl.text.trim()
+                        : '${TtsProviderOption.labelOf(provider)} #${list.length + 1}';
+                    final entry = TtsProviderEntry(
+                      id: editing?.id ?? 'tts_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}',
+                      name: name,
+                      provider: provider,
+                      enabled: editing?.enabled ?? true,
+                      apiKey: apiKey,
+                      model: model,
+                      voice: editing?.voice ?? '',
+                      endpoint: editing?.endpoint ?? '',
+                    );
+                    if (editIndex != null && editIndex >= 0 && editIndex < list.length) {
+                      list[editIndex] = entry;
+                    } else {
+                      list.add(entry);
+                    }
+                    await state.saveCustomTtsProviders(list);
+                    if (ctx.mounted) Navigator.of(ctx).pop();
+                    _toast(editing == null ? '已添加并同步自定义 TTS' : '已更新并同步自定义 TTS');
+                  },
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    nameCtrl.dispose();
+    keyCtrl.dispose();
+  }
+
+  Future<void> _moveProvider(AppState state, int idx, int delta) async {
+    final target = idx + delta;
+    final list = List<TtsProviderEntry>.of(state.customTtsProviders);
+    if (target < 0 || target >= list.length) return;
+    final item = list.removeAt(idx);
+    list.insert(target, item);
+    await state.saveCustomTtsProviders(list);
+  }
+
+  Future<void> _toggleProvider(AppState state, int idx, bool enabled) async {
+    final list = List<TtsProviderEntry>.of(state.customTtsProviders);
+    list[idx] = list[idx].copyWith(enabled: enabled);
+    await state.saveCustomTtsProviders(list);
+  }
+
+  Future<void> _deleteProvider(AppState state, int idx) async {
+    final list = List<TtsProviderEntry>.of(state.customTtsProviders);
+    final name = list[idx].name;
+    list.removeAt(idx);
+    await state.saveCustomTtsProviders(list);
+    _toast('已删除 $name');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = GlobalMeowPalette.of(context);
+    final state = context.watch<AppState>();
+    final isVip = state.cloud.isVip;
+    final providers = state.customTtsProviders;
+
+    return _SettingsSubPageScaffold(
+      title: '语音引擎',
+      children: [
+        // 1. Cloud TTS (Diamond VIP toggle, no promotional banner)
+        LCCard(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF7C3AED).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.cloud_rounded, size: 21, color: Color(0xFF7C3AED)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          '云端语音引擎',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.text),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF7C3AED).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
+                            border: Border.all(
+                              color: const Color(0xFF7C3AED).withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.diamond_rounded, size: 12, color: Color(0xFF7C3AED)),
+                              SizedBox(width: 3),
+                              Text(
+                                '钻石会员',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF7C3AED),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '开启后优先使用服务端代发语音，无需配置代理',
+                      style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              LCSwitch(
+                value: isVip && state.useCloudTts,
+                onChanged: (v) async {
+                  if (!isVip) {
+                    _toast('仅钻石会员可用');
+                    return;
+                  }
+                  await state.setUseCloudTts(v);
+                },
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        // 2. Custom TTS Providers (Add / Reorder Priority / Toggle / Auto Cloud Sync)
+        LCCard(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '自定义 TTS',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.text),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '按从上到下顺序优先调用，配置自动加密云同步',
+                          style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  LCButton(
+                    label: '添加',
+                    icon: Icons.add_rounded,
+                    onPressed: () => _showProviderEditor(state),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (providers.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: p.surfaceAlt,
+                    borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        '暂未添加自定义语音引擎',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.textSecondary),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '支持添加多个不同 API Key，并自由调整优先级',
+                        style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Column(
+                  children: [
+                    for (var i = 0; i < providers.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: p.surfaceAlt,
+                          borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+                          border: Border.all(color: p.border),
+                        ),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 24,
+                                  height: 24,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: p.surface,
+                                    borderRadius: BorderRadius.circular(7),
+                                    border: Border.all(color: p.border),
+                                  ),
+                                  child: Text(
+                                    '${i + 1}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: p.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        providers[i].name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: p.text,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${TtsProviderOption.labelOf(providers[i].provider)} · ${providers[i].model}',
+                                        style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                LCSwitch(
+                                  value: providers[i].enabled,
+                                  onChanged: (v) => _toggleProvider(state, i, v),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: '上移优先级',
+                                  onPressed: i == 0 ? null : () => _moveProvider(state, i, -1),
+                                  icon: Icon(Icons.arrow_upward_rounded, size: 18, color: i == 0 ? p.border : p.textSecondary),
+                                ),
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: '下移优先级',
+                                  onPressed: i == providers.length - 1 ? null : () => _moveProvider(state, i, 1),
+                                  icon: Icon(Icons.arrow_downward_rounded, size: 18, color: i == providers.length - 1 ? p.border : p.textSecondary),
+                                ),
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: '编辑',
+                                  onPressed: () => _showProviderEditor(state, editing: providers[i], editIndex: i),
+                                  icon: Icon(Icons.edit_outlined, size: 18, color: p.textSecondary),
+                                ),
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: '删除',
+                                  onPressed: () => _deleteProvider(state, i),
+                                  icon: const Icon(Icons.delete_outline_rounded, size: 18, color: GlobalMeowColors.again),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        // 3. Built-in Offline TTS Fallback explanation
+        LCCard(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: p.surfaceAlt,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(Icons.phone_android_rounded, size: 20, color: p.textSecondary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '离线系统语音（默认兜底）',
+                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: p.text),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '当云端语音引擎与自定义 TTS 均未启用、或当前无网络连接时，系统会自动使用设备内置的离线 TTS 朗读，无需任何配置。',
+                      style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.45),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProxySettingsPage extends StatefulWidget {
+  const _ProxySettingsPage();
+
+  @override
+  State<_ProxySettingsPage> createState() => _ProxySettingsPageState();
+}
+
+class _ProxySettingsPageState extends State<_ProxySettingsPage> {
+  late final TextEditingController _proxyController;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _proxyController = TextEditingController(text: context.read<AppState>().proxyUrl);
+  }
+
+  @override
+  void dispose() {
+    _proxyController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save(AppState state) async {
+    if (_saving) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final proxyText = _proxyController.text.trim();
+    final check = GoogleTtsService.validateProxy(proxyText);
+    if (check == 'UNSUPPORTED_NODE_URI') {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('请先在 v2rayNG/NekoBox 启动该节点，此处填本地 HTTP 代理（如 127.0.0.1:10809）或留空走系统 VPN'),
+        ),
+      );
+      return;
+    }
+    if (check == 'UNSUPPORTED_SOCKS') {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('请填写 HTTP 代理端口（如 127.0.0.1:10809 或 7890），或留空走系统 VPN'),
+        ),
+      );
+      return;
+    }
+    if (check == 'INVALID_PROXY') {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('代理地址格式无效，示例：127.0.0.1:10809')),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    await state.setProxyUrl(proxyText);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(proxyText.isNotEmpty ? '已保存网络代理配置' : '已清空网络代理配置'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = GlobalMeowPalette.of(context);
+    final state = context.watch<AppState>();
+
+    return _SettingsSubPageScaffold(
+      title: '网络代理',
+      children: [
+        LCCard(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'HTTP 代理地址（可选）',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.text),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '仅在调用自定义海外 TTS 服务（如 Google Cloud TTS）且未开启系统全局 VPN 时需要填写；使用服务端云端语音引擎时无需代理。',
+                style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.45),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _proxyController,
+                autocorrect: false,
+                enableSuggestions: false,
+                keyboardType: TextInputType.url,
+                style: TextStyle(fontSize: 14, color: p.text),
+                decoration: InputDecoration(
+                  hintText: '留空走系统 VPN，或填 127.0.0.1:10809',
+                  hintStyle: TextStyle(fontSize: 13, color: p.textMuted),
+                  filled: true,
+                  fillColor: p.surfaceAlt,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+                    borderSide: BorderSide(color: p.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+                    borderSide: BorderSide(color: p.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+                    borderSide: BorderSide(color: p.primary, width: 1.5),
+                  ),
+                  suffixIcon: _proxyController.text.isNotEmpty
+                      ? IconButton(
+                          icon: Icon(Icons.clear_rounded, size: 18, color: p.textMuted),
+                          onPressed: () => setState(() => _proxyController.clear()),
+                        )
+                      : null,
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 16),
+              LCButton(
+                label: _saving ? '保存中...' : '保存代理配置',
+                icon: Icons.check_rounded,
+                loading: _saving,
+                expanded: true,
+                onPressed: () => _save(state),
+              ),
             ],
           ),
         ),

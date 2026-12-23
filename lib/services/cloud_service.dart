@@ -677,6 +677,64 @@ class CloudService {
     };
   }
 
+  /// Synthesizes MP3 audio via J-DevHub Server's VIP Cloud TTS proxy (no client proxy needed).
+  Future<Uint8List> synthesizeCloudTts({
+    required String text,
+    required String accentId,
+    required double speechRate,
+    String voice = '',
+    String model = '',
+    bool retried = false,
+  }) async {
+    if (_accessToken.isEmpty) {
+      throw const CloudException('请先登录账号', 401);
+    }
+    final uri = _uri('$appPrefix/tts/synthesize');
+    final resp = await http
+        .post(
+          uri,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $_accessToken',
+          },
+          body: jsonEncode({
+            'text': text,
+            'accentId': accentId,
+            'speechRate': speechRate,
+            if (voice.isNotEmpty) 'voice': voice,
+            if (model.isNotEmpty) 'model': model,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+
+    if (resp.statusCode == 401 && !retried && _refreshToken.isNotEmpty) {
+      final refreshed = await _tryRefresh();
+      if (refreshed) {
+        return synthesizeCloudTts(
+          text: text,
+          accentId: accentId,
+          speechRate: speechRate,
+          voice: voice,
+          model: model,
+          retried: true,
+        );
+      }
+    }
+
+    if (resp.statusCode >= 200 && resp.statusCode < 300 && resp.bodyBytes.isNotEmpty) {
+      return resp.bodyBytes;
+    }
+
+    String msg = '云端语音合成失败 (${resp.statusCode})';
+    try {
+      final decoded = jsonDecode(resp.body);
+      if (decoded is Map && decoded['message'] != null) {
+        msg = decoded['message'].toString();
+      }
+    } catch (_) {}
+    throw CloudException(msg, resp.statusCode);
+  }
+
   Future<List<SocialUser>> searchUsers(String query) async {
     final data = await _request(
       'GET',

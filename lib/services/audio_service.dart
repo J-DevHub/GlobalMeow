@@ -7,7 +7,15 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../domain/models.dart';
+import '../domain/tts_provider.dart';
 import 'google_tts_service.dart';
+
+typedef CloudTtsSynthesizer = Future<Uint8List?> Function({
+  required String text,
+  required String accentId,
+  required double speechRate,
+  String voice,
+});
 
 class AudioCacheStats {
   final int fileCount;
@@ -28,10 +36,11 @@ class AudioCacheStats {
   }
 }
 
-/// Multi-accent audio engine backed by official Google Cloud Text-to-Speech REST API:
-/// 1) Local MP3 cache first (instant replay, full STREAM_MUSIC media volume).
-/// 2) Google Cloud TTS synthesis (WaveNet 4M / Neural2 1M chars/month free) with optional HTTP proxy.
-/// 3) Prompts user clearly to configure API Key when missing (unless offline-only mode is enabled).
+/// Multi-accent audio engine with priority failover:
+/// 1) Local MP3 cache first (instant replay).
+/// 2) Server VIP Cloud TTS (if enabled by VIP user, no client proxy needed).
+/// 3) User's custom TTS providers in priority order (with optional HTTP proxy).
+/// 4) Built-in offline system TTS fallback.
 class AudioService {
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _player = AudioPlayer();
@@ -43,6 +52,8 @@ class AudioService {
   double _speechRate = 0.48;
   String _currentAccentId = AccentOption.defaultAccentId;
   bool _preferOfflineTts = false;
+  bool _useCloudTts = false;
+  List<TtsProviderEntry> _customProviders = const [];
   String _googleKey = '';
   String _googleModel = GoogleTtsModelOption.defaultModel;
   String _googleVoice = '';
@@ -50,23 +61,32 @@ class AudioService {
   int _speakSeq = 0;
   String _lastSource = '';
 
-  /// Optional UI callback wired at app root to surface missing-key / error notices globally.
+  /// Optional UI callback wired at app root to surface notices globally.
   void Function(String message)? onNotice;
+
+  /// Optional callback to synthesize audio via Server VIP Cloud TTS.
+  CloudTtsSynthesizer? cloudSynthesizer;
 
   String get currentAccentId => _currentAccentId;
   double get speechRate => _speechRate;
   bool get preferOfflineTts => _preferOfflineTts;
+  bool get useCloudTts => _useCloudTts;
+  List<TtsProviderEntry> get customProviders => _customProviders;
   String get googleKey => _googleKey;
   String get googleModel => _googleModel;
   String get googleVoice => _googleVoice;
   String get proxyUrl => _proxyUrl;
   String get lastSource => _lastSource;
-  bool get hasGoogleKey => _googleKey.trim().isNotEmpty;
+  bool get hasGoogleKey =>
+      _googleKey.trim().isNotEmpty ||
+      _customProviders.any((p) => p.enabled && p.apiKey.trim().isNotEmpty);
 
   Future<void> init({
     String? accentId,
     double? speechRate,
     bool? preferOfflineTts,
+    bool? useCloudTts,
+    List<TtsProviderEntry>? customProviders,
     String? googleKey,
     String? googleModel,
     String? googleVoice,
@@ -75,6 +95,8 @@ class AudioService {
     if (accentId != null) _currentAccentId = accentId;
     if (speechRate != null) _speechRate = speechRate;
     if (preferOfflineTts != null) _preferOfflineTts = preferOfflineTts;
+    if (useCloudTts != null) _useCloudTts = useCloudTts;
+    if (customProviders != null) _customProviders = List.of(customProviders);
     if (googleKey != null) _googleKey = googleKey.trim();
     if (googleModel != null && googleModel.trim().isNotEmpty) {
       _googleModel = googleModel.trim();
@@ -136,6 +158,18 @@ class AudioService {
 
   Future<void> setPreferOfflineTts(bool value) async {
     _preferOfflineTts = value;
+  }
+
+  void setUseCloudTts(bool value) {
+    _useCloudTts = value;
+  }
+
+  void setCustomProviders(List<TtsProviderEntry> providers) {
+    _customProviders = List.of(providers);
+  }
+
+  void setProxyUrl(String proxyUrl) {
+    _proxyUrl = proxyUrl.trim();
   }
 
   void setGoogleConfig({
@@ -236,15 +270,14 @@ class AudioService {
 
     await stop();
 
-    // Offline-only mode explicitly selected by user
-    if (_preferOfflineTts) {
-      await _speakOfflineFallback(content, chosenAccent);
-      _lastSource = '离线系统语音';
-      return _lastSource;
-    }
-
     // 1. Check local MP3 cache first (instant replay even without network)
-    if (!kIsWeb) {
+    final enabledCustom = _customProviders
+        .where((p) => p.enabled && p.apiKey.trim().isNotEmpty)
+        .toList();
+    final hasOnlineEngine =
+        (_useCloudTts && cloudSynthesizer != null) || enabledCustom.isNotEmpty;
+
+    if (!kIsWeb && hasOnlineEngine) {
       try {
         await _configurePlayer();
         final file = await _cacheFileFor(chosenAccent, content);
@@ -256,55 +289,67 @@ class AudioService {
           return _lastSource;
         }
 
-        // 2. Prompt clearly if Google Cloud TTS Key is not configured yet
-        if (!hasGoogleKey) {
-          const msg = '请先在「设置 → 语音与口音」配置 Google Cloud TTS Key';
-          onNotice?.call(msg);
-          _lastSource = '未配置 Google TTS Key';
-          return _lastSource;
+        // 2. Priority 1: Server VIP Cloud TTS (no proxy needed)
+        if (_useCloudTts && cloudSynthesizer != null) {
+          try {
+            final bytes = await cloudSynthesizer!(
+              text: content,
+              accentId: chosenAccent,
+              speechRate: _speechRate,
+              voice: _googleVoice,
+            );
+            if (reqSeq != _speakSeq) return _lastSource;
+            if (bytes != null && bytes.isNotEmpty) {
+              await _writeAndPlayCache(file, bytes, reqSeq);
+              _lastSource = '云端语音引擎';
+              return _lastSource;
+            }
+          } catch (e) {
+            debugPrint('Cloud TTS failed, falling back: $e');
+          }
         }
 
-        // 3. Synthesize via official Google Cloud TTS REST API
-        final res = await GoogleTtsService.synthesizeMp3(
-          text: content,
-          accentId: chosenAccent,
-          speechRate: _speechRate,
-          apiKey: _googleKey,
-          modelId: _googleModel,
-          voiceNameOverride: _googleVoice,
-          proxyUrl: _proxyUrl,
-        );
-        if (reqSeq != _speakSeq) return _lastSource;
-
-        if (res.ok) {
-          final tmp = File('${file.path}.tmp');
-          await tmp.writeAsBytes(res.bytes!, flush: true);
-          await tmp.rename(file.path);
+        // 3. Priority 2: User custom TTS providers in priority order
+        for (final provider in enabledCustom) {
           if (reqSeq != _speakSeq) return _lastSource;
-
-          await _player.setVolume(1.0);
-          await _player.setPlaybackRate(1.0); // Rate already applied in audioConfig
-          await _player.play(DeviceFileSource(file.path), volume: 1.0);
-          _lastSource = res.sourceLabel;
-          return _lastSource;
+          if (provider.provider == 'google') {
+            final res = await GoogleTtsService.synthesizeMp3(
+              text: content,
+              accentId: chosenAccent,
+              speechRate: _speechRate,
+              apiKey: provider.apiKey,
+              modelId: provider.model.isNotEmpty ? provider.model : _googleModel,
+              voiceNameOverride:
+                  provider.voice.isNotEmpty ? provider.voice : _googleVoice,
+              proxyUrl: _proxyUrl,
+            );
+            if (reqSeq != _speakSeq) return _lastSource;
+            if (res.ok) {
+              await _writeAndPlayCache(file, res.bytes!, reqSeq);
+              _lastSource = '${provider.name} (${res.sourceLabel})';
+              return _lastSource;
+            }
+          }
         }
-
-        final errMsg = res.error ?? 'Google TTS 语音合成失败';
-        onNotice?.call(errMsg);
-        _lastSource = errMsg;
-        return _lastSource;
       } catch (e) {
-        debugPrint('Google TTS playback error: $e');
-        const msg = '语音播放失败，请检查代理或 Google 配置';
-        onNotice?.call(msg);
-        _lastSource = msg;
-        return _lastSource;
+        debugPrint('Online TTS playback error, falling back to offline: $e');
       }
     }
 
+    // 4. Priority 3: Built-in offline system TTS fallback
     await _speakOfflineFallback(content, chosenAccent);
     _lastSource = '离线系统语音';
     return _lastSource;
+  }
+
+  Future<void> _writeAndPlayCache(File file, Uint8List bytes, int reqSeq) async {
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsBytes(bytes, flush: true);
+    await tmp.rename(file.path);
+    if (reqSeq != _speakSeq) return;
+    await _player.setVolume(1.0);
+    await _player.setPlaybackRate(1.0);
+    await _player.play(DeviceFileSource(file.path), volume: 1.0);
   }
 
   Future<void> _speakOfflineFallback(String content, String accentId) async {
