@@ -713,27 +713,41 @@ class AppState extends ChangeNotifier {
     await _markSettingsDirty();
   }
 
-  Future<void> _reconcileSessionWithGoals() async {
+  Future<List<WordEntry>> _reconcileSessionWithGoals({String? bookId}) async {
     await _loadSavedSessionFromPrefs();
+    final targetBookId = bookId ?? _activeBookId;
     final today = _todaySessionDate();
-    final activeKey = _sessionBookKey(_activeBookId);
+    final targetKey = _sessionBookKey(targetBookId);
     if (_savedSessionDate != today ||
-        _savedSessionBookKey != activeKey ||
+        _savedSessionBookKey != targetKey ||
         _savedSessionIds.isEmpty) {
-      return;
+      return const [];
     }
 
-    final summary = _summary ?? await database.getSummary(dailyGoal: _dailyNewGoal);
+    final todayStats = await database.getTodayStats();
     final targetNewRemaining =
-        (_dailyNewGoal - summary.today.newCount).clamp(0, _dailyNewGoal);
+        (_dailyNewGoal - todayStats.newCount).clamp(0, _dailyNewGoal);
     final targetReviewRemaining =
-        (_dailyReviewCap - summary.today.reviewCount).clamp(0, _dailyReviewCap);
+        (_dailyReviewCap - todayStats.reviewCount).clamp(0, _dailyReviewCap);
+
+    final nowLocal = DateTime.now();
+    final endOfTodayMs = DateTime(
+      nowLocal.year,
+      nowLocal.month,
+      nowLocal.day,
+      23,
+      59,
+      59,
+      999,
+    ).millisecondsSinceEpoch;
 
     final currentWords = await database.getWordsByIds(_savedSessionIds);
     final keptReviews = <WordEntry>[];
     final keptNews = <WordEntry>[];
     for (final w in currentWords) {
       if (w.card != null) {
+        // Drop words that already graduated past today
+        if (w.card!.dueAt.millisecondsSinceEpoch > endOfTodayMs) continue;
         if (keptReviews.length < targetReviewRemaining) keptReviews.add(w);
       } else {
         if (keptNews.length < targetNewRemaining) keptNews.add(w);
@@ -749,7 +763,7 @@ class AppState extends ChangeNotifier {
 
     if (needMoreReviews > 0 || needMoreNews > 0) {
       final candidates = await database.buildStudyQueue(
-        wordbookId: _activeBookId,
+        wordbookId: targetBookId,
         dailyNewLimit: _dailyNewGoal + _savedSessionIds.length,
         dailyReviewLimit: _dailyReviewCap + _savedSessionIds.length,
         mixBookIds: _mixBookIds,
@@ -771,16 +785,30 @@ class AppState extends ChangeNotifier {
     }
 
     // Preserve original relative order for kept words, appending newly added words at the end
-    final keptIdOrder = <String>[
+    final byId = <String, WordEntry>{
+      for (final w in keptReviews) w.id: w,
+      for (final w in keptNews) w.id: w,
+    };
+    final ordered = <WordEntry>[
       for (final w in currentWords)
-        if (seenIds.contains(w.id)) w.id,
+        if (byId.containsKey(w.id)) byId[w.id]!,
     ];
-    final keptSet = keptIdOrder.toSet();
-    final appendedIds = <String>[
-      for (final w in [...keptReviews, ...keptNews])
-        if (!keptSet.contains(w.id)) w.id,
-    ];
-    await saveSessionQueue(_activeBookId, [...keptIdOrder, ...appendedIds]);
+    final keptSet = ordered.map((w) => w.id).toSet();
+    for (final w in [...keptReviews, ...keptNews]) {
+      if (!keptSet.contains(w.id)) {
+        ordered.add(w);
+        keptSet.add(w.id);
+      }
+    }
+
+    final nextIds = ordered.map((w) => w.id).toList();
+    final unchanged = nextIds.length == _savedSessionIds.length &&
+        List.generate(nextIds.length, (i) => nextIds[i] == _savedSessionIds[i])
+            .every((eq) => eq);
+    if (!unchanged) {
+      await saveSessionQueue(targetBookId, nextIds);
+    }
+    return ordered;
   }
 
   Future<void> setAutoPlayAudio(bool value) async {
@@ -984,7 +1012,7 @@ class AppState extends ChangeNotifier {
     if (_savedSessionDate == today &&
         _savedSessionBookKey == key &&
         _savedSessionIds.isNotEmpty) {
-      final resumed = await database.getWordsByIds(_savedSessionIds);
+      final resumed = await _reconcileSessionWithGoals(bookId: bookId);
       if (resumed.isNotEmpty) {
         return resumed;
       }
