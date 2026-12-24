@@ -190,7 +190,7 @@ class LCIconButton extends StatelessWidget {
 
 class LCRatingButton extends StatefulWidget {
   final String label;
-  final String intervalText;
+  final String? intervalText;
   final Color color;
   final Color softColor;
   final VoidCallback onTap;
@@ -198,7 +198,7 @@ class LCRatingButton extends StatefulWidget {
   const LCRatingButton({
     super.key,
     required this.label,
-    required this.intervalText,
+    this.intervalText,
     required this.color,
     required this.softColor,
     required this.onTap,
@@ -213,6 +213,8 @@ class _LCRatingButtonState extends State<LCRatingButton> {
 
   @override
   Widget build(BuildContext context) {
+    final hasInterval =
+        widget.intervalText != null && widget.intervalText!.isNotEmpty;
     return Expanded(
       child: GestureDetector(
         onTapDown: (_) => setState(() => _pressed = true),
@@ -226,7 +228,10 @@ class _LCRatingButtonState extends State<LCRatingButton> {
           scale: _pressed ? 0.94 : 1.0,
           duration: const Duration(milliseconds: 100),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            padding: EdgeInsets.symmetric(
+              vertical: hasInterval ? 12 : 15,
+              horizontal: 4,
+            ),
             decoration: BoxDecoration(
               color: widget.softColor,
               borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
@@ -246,15 +251,17 @@ class _LCRatingButtonState extends State<LCRatingButton> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  widget.intervalText,
-                  style: TextStyle(
-                    color: widget.color.withValues(alpha: 0.8),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                if (hasInterval) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    widget.intervalText!,
+                    style: TextStyle(
+                      color: widget.color.withValues(alpha: 0.8),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

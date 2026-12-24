@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -410,7 +411,39 @@ class GlobalMeowDatabase {
                     LIMIT ?
                   ''', [wordbookId, remainingNew]);
 
-    return _hydrateWords(database, [...dueRows, ...newRows]);
+    // 轻度打乱新词与待复习词，并按比例穿插混合（Interleaving），
+    // 避免死板按固定顺序连续背一排生词，同时制造天然记忆干扰提升抗遗忘效果。
+    final rng = Random();
+    final shuffledDue = List<Map<String, Object?>>.from(dueRows)..shuffle(rng);
+    final shuffledNew = List<Map<String, Object?>>.from(newRows)..shuffle(rng);
+    final interleaved = <Map<String, Object?>>[];
+    if (shuffledDue.isEmpty) {
+      interleaved.addAll(shuffledNew);
+    } else if (shuffledNew.isEmpty) {
+      interleaved.addAll(shuffledDue);
+    } else {
+      final total = shuffledDue.length + shuffledNew.length;
+      int di = 0;
+      int ni = 0;
+      for (int i = 0; i < total; i++) {
+        if (di >= shuffledDue.length) {
+          interleaved.add(shuffledNew[ni++]);
+        } else if (ni >= shuffledNew.length) {
+          interleaved.add(shuffledDue[di++]);
+        } else {
+          // Proportionally distribute due reviews and new words across the session
+          final dueProgress = di / shuffledDue.length;
+          final newProgress = ni / shuffledNew.length;
+          if (dueProgress <= newProgress) {
+            interleaved.add(shuffledDue[di++]);
+          } else {
+            interleaved.add(shuffledNew[ni++]);
+          }
+        }
+      }
+    }
+
+    return _hydrateWords(database, interleaved);
   }
 
   /// Hydrates the given word IDs while preserving their exact order (used to resume a daily session).

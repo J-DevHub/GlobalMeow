@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../design_system/design_system.dart';
@@ -28,6 +29,9 @@ class _StudyScreenState extends State<StudyScreen> {
   int _index = 0;
   int _initialTotal = 0;
   final Set<String> _completedWordIds = <String>{};
+  final Map<String, int> _lapseCount = <String, int>{};
+  final Map<String, int> _verifyPassed = <String, int>{};
+  final Random _rng = Random();
   final Map<String, WordEntry?> _baseWordCache = {};
   bool _isFlipped = false;
   bool _loading = true;
@@ -68,6 +72,8 @@ class _StudyScreenState extends State<StudyScreen> {
       _index = 0;
       _initialTotal = uniqueIds.length;
       _completedWordIds.clear();
+      _lapseCount.clear();
+      _verifyPassed.clear();
       _isFlipped = false;
       _loading = false;
     });
@@ -82,6 +88,19 @@ class _StudyScreenState extends State<StudyScreen> {
     }
   }
 
+  /// Inserts [word] into [queue] after [_index] with dynamic spacing, avoiding
+  /// placing the exact same word back-to-back whenever possible.
+  void _insertWithSpacing(List<WordEntry> queue, WordEntry word, int offset) {
+    final minIdx = (_index + 1).clamp(0, queue.length);
+    var insertAt = (_index + offset).clamp(minIdx, queue.length);
+    if (insertAt > minIdx &&
+        insertAt < queue.length &&
+        queue[insertAt - 1].id == word.id) {
+      insertAt = (insertAt + 1).clamp(minIdx, queue.length);
+    }
+    queue.insert(insertAt, word);
+  }
+
   Future<void> _rate(FsrsRating rating) async {
     if (_index >= _queue.length) return;
     final state = context.read<AppState>();
@@ -91,11 +110,38 @@ class _StudyScreenState extends State<StudyScreen> {
     if (!mounted) return;
     final updatedWord = current.copyWithCard(res.card);
     final nextQueue = List<WordEntry>.from(_queue);
+    final remainingAfterCurrent = nextQueue.length - (_index + 1);
+    final prevLapses = _lapseCount[current.id] ?? 0;
+
     if (!res.graduatedToday) {
-      // Re-insert word that needs another pass in this session (with updated FsrsCard)
-      // a few cards later, without inflating _initialTotal.
-      final insertAt = (_index + 4).clamp(_index + 1, nextQueue.length);
-      nextQueue.insert(insertAt, updatedWord);
+      // 不认识 / 模糊：动态拉长间隔 + 随机抖动，彻底打破固定 +4 死循环
+      final lapses = prevLapses + 1;
+      _lapseCount[current.id] = lapses;
+      _verifyPassed[current.id] = 0;
+      final int offset;
+      if (rating == FsrsRating.hard) {
+        // 模糊：后插 6~10 词
+        offset = 6 + _rng.nextInt(5);
+      } else if (lapses == 1) {
+        // 首次不认识：后插 3~6 词（快速建立印象，随机打乱顺序）
+        offset = 3 + _rng.nextInt(4);
+      } else if (lapses == 2) {
+        // 二次不认识：后插 5~9 词（放行新词进场，避免 4 词死磕）
+        offset = 5 + _rng.nextInt(5);
+      } else {
+        // 顽固词：后插 7~12 词（拉大穿插干扰间隔）
+        offset = 7 + _rng.nextInt(6);
+      }
+      _insertWithSpacing(nextQueue, updatedWord, offset);
+    } else if (rating == FsrsRating.good &&
+        prevLapses > 0 &&
+        (_verifyPassed[current.id] ?? 0) == 0 &&
+        remainingAfterCurrent >= 2) {
+      // 防「趁热打铁」假认识：曾点过不认识/模糊的词，首次点「认识」后
+      // 延迟 10~16 词（或本轮末尾抽查区）二次抽查，经过其他词干扰后仍认识才真正毕业
+      _verifyPassed[current.id] = 1;
+      final delayedOffset = 10 + _rng.nextInt(7);
+      _insertWithSpacing(nextQueue, updatedWord, delayedOffset);
     } else {
       _completedWordIds.add(current.id);
     }
@@ -263,8 +309,6 @@ class _StudyScreenState extends State<StudyScreen> {
 
   Widget _buildCardSession(BuildContext context, GlobalMeowPalette p, AppState state) {
     final word = _queue[_index];
-    final card = word.card ?? FsrsCard.initial(word.id);
-    final previews = state.fsrs.previewLabels(card);
     final total = _initialTotal > 0 ? _initialTotal : _queue.length;
     final done = _completedWordIds.length.clamp(0, total);
     final progress = total <= 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
@@ -314,8 +358,7 @@ class _StudyScreenState extends State<StudyScreen> {
             Row(
               children: [
                 LCRatingButton(
-                  label: '忘了',
-                  intervalText: previews[FsrsRating.again]!,
+                  label: '不认识',
                   color: GlobalMeowColors.again,
                   softColor: p.isDark ? GlobalMeowColors.againSoftDark : GlobalMeowColors.againSoft,
                   onTap: () => _rate(FsrsRating.again),
@@ -323,7 +366,6 @@ class _StudyScreenState extends State<StudyScreen> {
                 const SizedBox(width: 8),
                 LCRatingButton(
                   label: '模糊',
-                  intervalText: previews[FsrsRating.hard]!,
                   color: GlobalMeowColors.hard,
                   softColor: p.isDark ? GlobalMeowColors.hardSoftDark : GlobalMeowColors.hardSoft,
                   onTap: () => _rate(FsrsRating.hard),
@@ -331,15 +373,13 @@ class _StudyScreenState extends State<StudyScreen> {
                 const SizedBox(width: 8),
                 LCRatingButton(
                   label: '认识',
-                  intervalText: previews[FsrsRating.good]!,
                   color: GlobalMeowColors.good,
                   softColor: p.isDark ? GlobalMeowColors.goodSoftDark : GlobalMeowColors.goodSoft,
                   onTap: () => _rate(FsrsRating.good),
                 ),
                 const SizedBox(width: 8),
                 LCRatingButton(
-                  label: '太简单',
-                  intervalText: previews[FsrsRating.easy]!,
+                  label: '掌握',
                   color: GlobalMeowColors.easy,
                   softColor: p.isDark ? GlobalMeowColors.easySoftDark : GlobalMeowColors.easySoft,
                   onTap: () => _rate(FsrsRating.easy),
