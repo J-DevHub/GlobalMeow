@@ -634,7 +634,7 @@ class _MixEditorSheetState extends State<_MixEditorSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '编辑融合词书',
+                        '编辑个人词书',
                         style: TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w800,

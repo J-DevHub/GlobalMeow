@@ -470,6 +470,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 const SizedBox(height: 6),
                                 Row(
                                   children: [
+                                    Text(
+                                      'ID: ${user.displayId}',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: p.textMuted,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    GestureDetector(
+                                      onTap: () {
+                                        Clipboard.setData(
+                                          ClipboardData(text: user.displayId),
+                                        );
+                                        _toast('已复制用户 ID');
+                                      },
+                                      child: Icon(
+                                        Icons.copy_rounded,
+                                        size: 13,
+                                        color: p.primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
                                     Icon(
                                       Icons.cloud_done_rounded,
                                       size: 13,
@@ -493,23 +520,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(width: 8),
-                                    GestureDetector(
-                                      onTap: () {
-                                        Clipboard.setData(
-                                          ClipboardData(text: user.id),
-                                        );
-                                        _toast('已复制用户 ID');
-                                      },
-                                      child: Text(
-                                        '复制 ID',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: p.primary,
-                                        ),
-                                      ),
-                                    ),
                                   ],
                                 ),
                               ],
@@ -519,107 +529,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: LCButton(
-                            label: '编辑资料',
-                            icon: Icons.edit_rounded,
-                            variant: LCButtonVariant.secondary,
-                            expanded: true,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const AccountScreen(),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: LCButton(
-                            label: isDiamond ? '续期钻石会员' : '兑换钻石会员',
-                            icon: Icons.diamond_rounded,
-                            expanded: true,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            onPressed: () => _showDiamondRedeemDialog(state),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 14),
-
-              // Diamond Membership status card
-              LCCard(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: _diamondColor.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+                    LCButton(
+                      label: '编辑资料',
+                      icon: Icons.edit_rounded,
+                      variant: LCButtonVariant.secondary,
+                      expanded: true,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
                       ),
-                      child: Icon(
-                        isDiamond
-                            ? Icons.diamond_rounded
-                            : Icons.diamond_outlined,
-                        color: _diamondColor,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isDiamond
-                                ? (user?.subscription.displayLabel ?? '钻石会员')
-                                : '歪果喵钻石会员',
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w700,
-                              color: p.text,
-                            ),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AccountScreen(),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            user != null
-                                ? _formatExpireDate(
-                                    user.subscription.expiresAtMs,
-                                    user.subscription.planCode,
-                                    isDiamond,
-                                  )
-                                : '未开通钻石会员',
-                            style: TextStyle(fontSize: 12, color: p.textMuted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => _showDiamondRedeemDialog(state),
-                      child: Text(
-                        isDiamond ? '续期' : '去兑换',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: _diamondColor,
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   ],
                 ),

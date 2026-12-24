@@ -76,7 +76,9 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      context.read<AppState>().triggerSync(immediate: true);
+      final appState = context.read<AppState>();
+      appState.refreshAccountStatus();
+      appState.triggerSync(immediate: true);
     }
   }
 

@@ -266,7 +266,7 @@ class HomeScreen extends StatelessWidget {
                               MaterialPageRoute(
                                 builder: (_) => StudyScreen(
                                   wordbookId: state.activeBookId,
-                                  wordbookTitle: activeBook?.title ?? '自定义融合词书',
+                                  wordbookTitle: activeBook?.title ?? '个人词书',
                                 ),
                               ),
                             );

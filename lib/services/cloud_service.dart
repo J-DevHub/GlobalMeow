@@ -43,6 +43,7 @@ class CloudSubscription {
 
 class CloudUser {
   final String id;
+  final String publicId;
   final String email;
   final String nickname;
   final String bio;
@@ -53,6 +54,7 @@ class CloudUser {
 
   const CloudUser({
     required this.id,
+    this.publicId = '',
     required this.email,
     required this.nickname,
     this.bio = '',
@@ -62,9 +64,13 @@ class CloudUser {
     this.subscription = const CloudSubscription(),
   });
 
+  /// 优先展示服务端分配的 8 位纯数字 ID，兼容未升级服务端时回退到内部 id。
+  String get displayId => publicId.isNotEmpty ? publicId : id;
+
   factory CloudUser.fromJson(Map<String, dynamic> json) {
     return CloudUser(
       id: (json['id'] ?? '').toString(),
+      publicId: (json['publicId'] ?? '').toString(),
       email: (json['email'] ?? '').toString(),
       nickname: (json['nickname'] ?? '').toString(),
       bio: (json['bio'] ?? '').toString(),
@@ -82,20 +88,26 @@ class CloudUser {
 
 class SocialUser {
   final String id;
+  final String publicId;
   final String nickname;
   final String bio;
   final String avatarUrl;
 
   const SocialUser({
     required this.id,
+    this.publicId = '',
     required this.nickname,
     this.bio = '',
     this.avatarUrl = '',
   });
 
+  /// 优先展示 8 位纯数字 ID，方便加好友。
+  String get displayId => publicId.isNotEmpty ? publicId : id;
+
   factory SocialUser.fromJson(Map<String, dynamic> json) {
     return SocialUser(
       id: (json['id'] ?? '').toString(),
+      publicId: (json['publicId'] ?? '').toString(),
       nickname: (json['nickname'] ?? '').toString(),
       bio: (json['bio'] ?? '').toString(),
       avatarUrl: (json['avatarUrl'] ?? '').toString(),

@@ -11,7 +11,7 @@ class GlobalMeowDatabase {
   static const String _userDbName = 'globalmeow.db';
   static const String _dictDbName = 'dict_en.db';
   static const int _userDbVersion = 1;
-  static const int _dictBundleVersion = 4; // Bump whenever assets/data/dict_en.db.gz updates
+  static const int _dictBundleVersion = 5; // Bump whenever assets/data/dict_en.db.gz updates
   static const String allMixBookId = 'allmix';
 
   Database? _db;
@@ -174,7 +174,7 @@ class GlobalMeowDatabase {
         id: allMixBookId,
         langCode: 'en',
         category: 'mix',
-        title: hasCustomMix ? '自定义融合词书' : '全部随机混合',
+        title: hasCustomMix ? '个人词书' : '全部随机混合',
         subtitle: hasCustomMix
             ? '已选 ${mixBookIds.length} 本词书 · 去重盲抽'
             : '全部 ${rows.length} 本 · 跨分类盲抽',

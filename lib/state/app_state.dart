@@ -248,11 +248,43 @@ class AppState extends ChangeNotifier {
     super.dispose();
   }
 
+  bool _accountRefreshInFlight = false;
+
+  /// Silently pulls the latest account profile, 8-digit publicId, and Diamond
+  /// membership status from the server, notifying UI only when something changed.
+  Future<void> refreshAccountStatus() async {
+    if (!cloud.isLoggedIn || _accountRefreshInFlight) return;
+    _accountRefreshInFlight = true;
+    final prevUser = cloud.user;
+    try {
+      final nextUser = await cloud.fetchMe();
+      final changed = prevUser == null ||
+          prevUser.publicId != nextUser.publicId ||
+          prevUser.nickname != nextUser.nickname ||
+          prevUser.bio != nextUser.bio ||
+          prevUser.avatarUrl != nextUser.avatarUrl ||
+          prevUser.role != nextUser.role ||
+          prevUser.subscription.isVip != nextUser.subscription.isVip ||
+          prevUser.subscription.status != nextUser.subscription.status ||
+          prevUser.subscription.planCode != nextUser.subscription.planCode ||
+          prevUser.subscription.expiresAtMs != nextUser.subscription.expiresAtMs;
+      if (changed) {
+        audio.setUseCloudTts(useCloudTts);
+        notifyListeners();
+      }
+    } catch (_) {
+      // Silent retry on next heartbeat/resume.
+    } finally {
+      _accountRefreshInFlight = false;
+    }
+  }
+
   void startSyncHeartbeat() {
     _heartbeatTimer?.cancel();
     if (!cloud.isLoggedIn) return;
     _heartbeatTimer = Timer.periodic(_heartbeatInterval, (_) {
       if (cloud.isLoggedIn) {
+        unawaited(refreshAccountStatus());
         triggerSync(immediate: true);
       } else {
         stopSyncHeartbeat();

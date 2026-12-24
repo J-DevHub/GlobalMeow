@@ -6,7 +6,6 @@ import '../domain/tts_provider.dart';
 import '../services/google_tts_service.dart';
 import '../services/updater_service.dart';
 import '../state/app_state.dart';
-import 'account_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -73,64 +72,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
             children: [
-              const _SectionLabel('账号与同步'),
-              LCCard(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
-                child: _SettingsNavTile(
-                  icon: Icons.cloud_sync_rounded,
-                  iconColor: p.primary,
-                  title: state.cloud.isLoggedIn && state.cloud.user != null
-                      ? state.cloud.user!.nickname
-                      : '账号与云同步',
-                  subtitle: state.cloud.isLoggedIn && state.cloud.user != null
-                      ? '自动云同步已开启 · 点击管理资料与钻石会员'
-                      : '登录注册 · 头像资料 · 多端自动同步',
-                  trailing: state.cloud.isLoggedIn && state.cloud.user != null
-                      ? Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: state.cloud.isVip
-                                ? const Color(0xFF0EA5E9).withValues(alpha: 0.14)
-                                : p.surfaceAlt,
-                            borderRadius: BorderRadius.circular(GlobalMeowRadii.pill),
-                            border: Border.all(
-                              color: state.cloud.isVip
-                                  ? const Color(0xFF0EA5E9).withValues(alpha: 0.45)
-                                  : p.border,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                state.cloud.isVip
-                                    ? Icons.diamond_rounded
-                                    : Icons.diamond_outlined,
-                                size: 13,
-                                color: state.cloud.isVip
-                                    ? const Color(0xFF0EA5E9)
-                                    : p.textMuted,
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                state.cloud.isVip ? '钻石会员' : '普通用户',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: state.cloud.isVip
-                                      ? const Color(0xFF0EA5E9)
-                                      : p.textMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : null,
-                  onTap: () => _push(const AccountScreen()),
-                ),
-              ),
-
-              const SizedBox(height: 20),
               const _SectionLabel('学习与语音'),
               LCCard(
                 padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),

@@ -456,7 +456,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 ),
               ),
               title: Text(
-                '账号与会员',
+                '个人资料',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.text),
               ),
             ),
@@ -639,11 +639,11 @@ class _AccountScreenState extends State<AccountScreen> {
                                 const SizedBox(height: 4),
                                 GestureDetector(
                                   onTap: () {
-                                    Clipboard.setData(ClipboardData(text: user.id));
+                                    Clipboard.setData(ClipboardData(text: user.displayId));
                                     _toast('已复制用户 ID（可用于好友添加）');
                                   },
                                   child: Text(
-                                    'ID: ${user.id} · 点击复制',
+                                    'ID: ${user.displayId} · 点击复制',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(fontSize: 11, color: p.primary),
