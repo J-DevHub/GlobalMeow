@@ -420,6 +420,7 @@ class CloudService {
 
     return {
       'id': rawUser['id'] ?? '',
+      'publicId': rawUser['publicId'] ?? '',
       'email': rawUser['email'] ?? '',
       'nickname': rawUser['nickname'] ?? '',
       'bio': extProfile?['bio'] ?? _user?.bio ?? '',

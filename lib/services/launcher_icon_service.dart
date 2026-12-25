@@ -1,6 +1,16 @@
-/// Launcher icon toggling was removed to avoid Android security scanners
-/// flagging dual activity-alias + setComponentEnabledSetting as suspicious.
-/// The in-app golden streak medal badge remains active.
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
 class LauncherIconService {
-  static Future<void> syncGoldIcon(bool hasMedal) async {}
+  static const MethodChannel _channel = MethodChannel('app.globalmeow/launcher_icon');
+
+  static Future<void> syncGoldIcon(bool hasMedal) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<bool>('setGoldIcon', {'enabled': hasMedal});
+    } catch (e) {
+      debugPrint('LauncherIconService warning: $e');
+    }
+  }
 }

@@ -469,13 +469,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               if (user != null) ...[
                                 const SizedBox(height: 6),
                                 Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(
-                                      'ID: ${user.displayId}',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: p.textMuted,
+                                    Flexible(
+                                      child: Text(
+                                        'ID: ${user.displayId}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: p.textMuted,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 6),
@@ -486,10 +491,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         );
                                         _toast('已复制用户 ID');
                                       },
-                                      child: Icon(
-                                        Icons.copy_rounded,
-                                        size: 13,
-                                        color: p.primary,
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(2),
+                                        child: Icon(
+                                          Icons.copy_rounded,
+                                          size: 13,
+                                          color: p.primary,
+                                        ),
                                       ),
                                     ),
                                   ],

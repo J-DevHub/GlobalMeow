@@ -103,9 +103,12 @@ jobs:
             --ks-pass "pass:$KS_PASS" \
             --ks-key-alias "$KS_ALIAS" \
             --key-pass "pass:$KS_PASS" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
             --out "$OUT_APK" \
             "/tmp/globalmeow-aligned.apk"
-          "$BUILD_TOOLS/apksigner" verify "$OUT_APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$OUT_APK"
 
           echo "apk=${OUT_APK}" >> "$GITHUB_OUTPUT"
           ls -lh "$OUT_APK"
