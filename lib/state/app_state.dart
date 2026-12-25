@@ -645,7 +645,11 @@ class AppState extends ChangeNotifier {
 
   Future<void> refresh() async {
     _wordbooks = await database.getWordbooks(mixBookIds: _mixBookIds);
-    _summary = await database.getSummary(dailyGoal: _dailyNewGoal);
+    _summary = await database.getSummary(
+      dailyGoal: _dailyNewGoal,
+      wordbookId: _activeBookId,
+      mixBookIds: _mixBookIds,
+    );
     await LauncherIconService.syncGoldIcon(hasStreakMedal);
     notifyListeners();
   }
@@ -706,7 +710,11 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('daily_new_goal', _dailyNewGoal);
     await prefs.setInt('daily_review_cap', _dailyReviewCap);
-    _summary = await database.getSummary(dailyGoal: _dailyNewGoal);
+    _summary = await database.getSummary(
+      dailyGoal: _dailyNewGoal,
+      wordbookId: _activeBookId,
+      mixBookIds: _mixBookIds,
+    );
     await _reconcileSessionWithGoals();
     await LauncherIconService.syncGoldIcon(hasStreakMedal);
     notifyListeners();
@@ -742,15 +750,19 @@ class AppState extends ChangeNotifier {
     ).millisecondsSinceEpoch;
 
     final currentWords = await database.getWordsByIds(_savedSessionIds);
+    final startedAsNewToday = await database.getWordIdsStartedAsNewToday();
     final keptReviews = <WordEntry>[];
     final keptNews = <WordEntry>[];
     for (final w in currentWords) {
-      if (w.card != null) {
+      if (w.card != null && w.card!.dueAt.millisecondsSinceEpoch > endOfTodayMs) {
         // Drop words that already graduated past today
-        if (w.card!.dueAt.millisecondsSinceEpoch > endOfTodayMs) continue;
-        if (keptReviews.length < targetReviewRemaining) keptReviews.add(w);
-      } else {
+        continue;
+      }
+      final isNewWordToday = w.card == null || startedAsNewToday.contains(w.id);
+      if (isNewWordToday) {
         if (keptNews.length < targetNewRemaining) keptNews.add(w);
+      } else {
+        if (keptReviews.length < targetReviewRemaining) keptReviews.add(w);
       }
     }
 
@@ -770,10 +782,11 @@ class AppState extends ChangeNotifier {
       );
       for (final c in candidates) {
         if (seenIds.contains(c.id)) continue;
-        if (c.card != null && keptReviews.length < targetReviewRemaining) {
+        final isNewWordToday = c.card == null || startedAsNewToday.contains(c.id);
+        if (!isNewWordToday && keptReviews.length < targetReviewRemaining) {
           keptReviews.add(c);
           seenIds.add(c.id);
-        } else if (c.card == null && keptNews.length < targetNewRemaining) {
+        } else if (isNewWordToday && keptNews.length < targetNewRemaining) {
           keptNews.add(c);
           seenIds.add(c.id);
         }

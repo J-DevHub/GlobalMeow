@@ -4,6 +4,7 @@ import '../design_system/design_system.dart';
 import '../domain/models.dart';
 import '../state/app_state.dart';
 import 'dictionary_search_screen.dart';
+import 'mastered_words_screen.dart';
 import 'study_screen.dart';
 import 'wordbooks_screen.dart';
 
@@ -322,6 +323,13 @@ class HomeScreen extends StatelessWidget {
                   label: '已掌握',
                   value: '${summary?.masteredWords ?? 0}',
                   color: GlobalMeowColors.good,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const MasteredWordsScreen(),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -398,11 +406,13 @@ class _MiniStatCard extends StatelessWidget {
   final String label;
   final String value;
   final Color color;
+  final VoidCallback? onTap;
 
   const _MiniStatCard({
     required this.label,
     required this.value,
     required this.color,
+    this.onTap,
   });
 
   @override
@@ -410,6 +420,7 @@ class _MiniStatCard extends StatelessWidget {
     final p = GlobalMeowPalette.of(context);
     return Expanded(
       child: LCCard(
+        onTap: onTap,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         radius: GlobalMeowRadii.lg,
         child: Column(
@@ -433,13 +444,26 @@ class _MiniStatCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: p.textSecondary,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: p.textSecondary,
+                  ),
+                ),
+                if (onTap != null) ...[
+                  const SizedBox(width: 2),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 14,
+                    color: p.textMuted,
+                  ),
+                ],
+              ],
             ),
           ],
         ),

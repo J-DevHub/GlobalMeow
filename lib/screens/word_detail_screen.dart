@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../design_system/design_system.dart';
@@ -143,45 +144,70 @@ class _WordDetailScreenState extends State<WordDetailScreen> {
         ],
       ),
       body: SafeArea(
-        child: LCConstrainedBody(
-          maxWidth: 720,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 32),
-            children: [
-              // Main word header card
-              LCCard(
-                padding: const EdgeInsets.all(22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        LCBadge(
-                          text: _cardStateLabel(word.card),
-                          color: _cardStateColor(word.card, p),
-                        ),
-                        if (word.partOfSpeech.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          LCBadge(text: word.partOfSpeech, color: p.textSecondary),
-                        ],
-                        const Spacer(),
-                        if (word.frequencyRank > 0)
-                          Text(
-                            '词频 #${word.frequencyRank}',
-                            style: TextStyle(fontSize: 11, color: p.textMuted),
+        child: SelectionArea(
+          child: LCConstrainedBody(
+            maxWidth: 720,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 32),
+              children: [
+                // Main word header card
+                LCCard(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          LCBadge(
+                            text: _cardStateLabel(word.card),
+                            color: _cardStateColor(word.card, p),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      word.headword,
-                      style: TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.7,
-                        color: p.text,
+                          if (word.partOfSpeech.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            LCBadge(text: word.partOfSpeech, color: p.textSecondary),
+                          ],
+                          const Spacer(),
+                          if (word.frequencyRank > 0)
+                            Text(
+                              '词频 #${word.frequencyRank}',
+                              style: TextStyle(fontSize: 11, color: p.textMuted),
+                            ),
+                        ],
                       ),
-                    ),
+                      const SizedBox(height: 14),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              word.headword,
+                              style: TextStyle(
+                                fontSize: 34,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.7,
+                                color: p.text,
+                              ),
+                            ),
+                          ),
+                          LCIconButton(
+                            icon: Icons.copy_rounded,
+                            size: 36,
+                            onPressed: () async {
+                              await Clipboard.setData(ClipboardData(text: word.headword));
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  SnackBar(
+                                    content: Text('已复制「${word.headword}」'),
+                                    duration: const Duration(milliseconds: 1400),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                            },
+                          ),
+                        ],
+                      ),
                     if (phonetic.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Text(
@@ -472,6 +498,7 @@ class _WordDetailScreenState extends State<WordDetailScreen> {
               ],
             ],
           ),
+        ),
         ),
       ),
     );

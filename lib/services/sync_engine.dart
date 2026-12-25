@@ -78,6 +78,8 @@ class SyncEngine {
     Map<String, dynamic>? latestSessionPayload;
     int latestSessionUpdatedAt = 0;
     bool cardsPulled = false;
+    final touchedLogDates = <String>{};
+    final pendingDailyStats = <Map<String, dynamic>>[];
 
     for (final raw in allPulled) {
       final ns = (raw['namespace'] ?? '').toString();
@@ -98,36 +100,25 @@ class SyncEngine {
           pulledCount++;
           break;
 
+        case 'vocab.review_logs':
+          final reviewedAt = (payload['reviewed_at'] as num?)?.toInt() ?? 0;
+          if (reviewedAt <= 0) break;
+          if (effectiveResetAt > 0 && reviewedAt <= effectiveResetAt) {
+            break;
+          }
+          await state.database.applySyncedReviewLog(payload);
+          final dt = DateTime.fromMillisecondsSinceEpoch(reviewedAt, isUtc: true).toLocal();
+          touchedLogDates.add(GlobalMeowDatabase.todayKey(dt));
+          pulledCount++;
+          break;
+
         case 'vocab.daily_stats':
           if (effectiveResetAt > 0 && recUpdatedAt > 0 && recUpdatedAt <= effectiveResetAt) {
             break;
           }
           final date = (payload['date'] ?? '').toString();
           if (date.isEmpty) break;
-          final remoteByDevice =
-              (payload['by_device'] as Map?)?.cast<String, dynamic>();
-          final summed = await state.mergeDeviceDailyStats(date, remoteByDevice);
-          final mergedPayload = <String, dynamic>{
-            'date': date,
-            'new_count': math.max(
-              (payload['new_count'] as num?)?.toInt() ?? 0,
-              summed['new_count'] ?? 0,
-            ),
-            'review_count': math.max(
-              (payload['review_count'] as num?)?.toInt() ?? 0,
-              summed['review_count'] ?? 0,
-            ),
-            'correct_count': math.max(
-              (payload['correct_count'] as num?)?.toInt() ?? 0,
-              summed['correct_count'] ?? 0,
-            ),
-            'study_seconds': math.max(
-              (payload['study_seconds'] as num?)?.toInt() ?? 0,
-              summed['study_seconds'] ?? 0,
-            ),
-          };
-          await state.database.applySyncedDailyStats(mergedPayload);
-          pulledCount++;
+          pendingDailyStats.add(payload);
           break;
 
         case 'vocab.active_session':
@@ -196,9 +187,59 @@ class SyncEngine {
       );
     }
 
-    // Smart active_session merge: always strip words already reviewed today on any device.
+    // Recompute daily_stats deterministically from deduplicated review_logs for exact cross-device parity.
+    if (touchedLogDates.isNotEmpty) {
+      await state.database.recomputeDailyStatsFromLogs(touchedLogDates);
+    }
+    // Fall back to legacy CRDT G-Counter stats ONLY for dates that have no review_logs yet.
+    for (final payload in pendingDailyStats) {
+      final date = (payload['date'] ?? '').toString();
+      if (date.isEmpty) continue;
+      final hasLogs = touchedLogDates.contains(date) ||
+          await state.database.hasReviewLogsForDate(date);
+      if (hasLogs) continue;
+      final remoteByDevice =
+          (payload['by_device'] as Map?)?.cast<String, dynamic>();
+      final summed = await state.mergeDeviceDailyStats(date, remoteByDevice);
+      final mergedPayload = <String, dynamic>{
+        'date': date,
+        'new_count': math.max(
+          (payload['new_count'] as num?)?.toInt() ?? 0,
+          summed['new_count'] ?? 0,
+        ),
+        'review_count': math.max(
+          (payload['review_count'] as num?)?.toInt() ?? 0,
+          summed['review_count'] ?? 0,
+        ),
+        'correct_count': math.max(
+          (payload['correct_count'] as num?)?.toInt() ?? 0,
+          summed['correct_count'] ?? 0,
+        ),
+        'study_seconds': math.max(
+          (payload['study_seconds'] as num?)?.toInt() ?? 0,
+          summed['study_seconds'] ?? 0,
+        ),
+      };
+      await state.database.applySyncedDailyStats(mergedPayload);
+      pulledCount++;
+    }
+
+    // Smart active_session merge: always strip words already graduated today on any device.
     if (latestSessionPayload != null || (cardsPulled && state.hasPendingSession)) {
-      final reviewedToday = await state.database.getWordIdsReviewedSince(todayStartMs);
+      final nowLocal = DateTime.now();
+      final endOfTodayMs = DateTime(
+        nowLocal.year,
+        nowLocal.month,
+        nowLocal.day,
+        23,
+        59,
+        59,
+        999,
+      ).millisecondsSinceEpoch;
+      final reviewedToday = await state.database.getWordIdsReviewedSince(
+        todayStartMs,
+        graduatedAfterMs: endOfTodayMs,
+      );
       if (latestSessionPayload != null &&
           latestSessionUpdatedAt >= state.savedSessionUpdatedAt) {
         final wb = (latestSessionPayload['wordbook_id'] ?? state.activeBookId).toString();
@@ -312,6 +353,28 @@ class SyncEngine {
           'deleted': false,
           'schema_version': 1,
           'payload': Map<String, dynamic>.from(c),
+        });
+      }
+
+      final logs = await state.database.getReviewLogsModifiedSince(sinceMs);
+      for (final log in logs) {
+        final wid = (log['word_id'] ?? '').toString();
+        final reviewedAt = (log['reviewed_at'] as int?) ?? 0;
+        if (wid.isEmpty || reviewedAt <= 0) continue;
+        changes.add({
+          'namespace': 'vocab.review_logs',
+          'lang_code': 'en',
+          'entity_id': '${wid}_$reviewedAt',
+          'updated_at': reviewedAt,
+          'deleted': false,
+          'schema_version': 1,
+          'payload': {
+            'word_id': wid,
+            'rating': log['rating'] ?? 3,
+            'state_before': log['state_before'] ?? 'review',
+            'scheduled_days': log['scheduled_days'] ?? 0,
+            'reviewed_at': reviewedAt,
+          },
         });
       }
 

@@ -94,6 +94,18 @@ class GlobalMeowDatabase {
     ''');
 
     await database.execute('CREATE INDEX IF NOT EXISTS idx_cards_due ON fsrs_cards(due_at)');
+    await database.execute('''
+      DELETE FROM review_logs
+      WHERE id NOT IN (
+        SELECT MIN(id) FROM review_logs GROUP BY word_id, reviewed_at
+      )
+    ''');
+    await database.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_review_logs_unique ON review_logs(word_id, reviewed_at)',
+    );
+    await database.execute(
+      'CREATE INDEX IF NOT EXISTS idx_review_logs_reviewed_at ON review_logs(reviewed_at)',
+    );
   }
 
   static String todayKey([DateTime? dt]) {
@@ -249,14 +261,48 @@ class GlobalMeowDatabase {
           );
     }
 
+    final relTerms = <String>{};
+    for (final r in relRows) {
+      final term = (r['term'] as String?)?.trim().toLowerCase() ?? '';
+      if (term.isNotEmpty) relTerms.add(term);
+    }
+    final termMeaningMap = <String, String>{};
+    if (relTerms.isNotEmpty) {
+      final termList = relTerms.toList();
+      const chunkSize = 400;
+      for (var i = 0; i < termList.length; i += chunkSize) {
+        final chunk = termList.sublist(
+          i,
+          i + chunkSize > termList.length ? termList.length : i + chunkSize,
+        );
+        final termPlaceholders = List.filled(chunk.length, '?').join(',');
+        final meaningRows = await database.rawQuery(
+          'SELECT headword, meaning_zh FROM dict.words WHERE LOWER(headword) IN ($termPlaceholders)',
+          chunk,
+        );
+        for (final mr in meaningRows) {
+          final hw = (mr['headword'] as String?)?.trim().toLowerCase() ?? '';
+          final mz = (mr['meaning_zh'] as String?)?.trim() ?? '';
+          if (hw.isNotEmpty && mz.isNotEmpty) {
+            termMeaningMap.putIfAbsent(hw, () => mz);
+          }
+        }
+      }
+    }
+
     final relMap = <String, List<RelatedWord>>{};
     for (final r in relRows) {
       final wid = r['word_id'] as String;
+      final term = r['term'] as String;
+      final fallbackNote = r['note_zh'] as String;
+      final realMeaning = termMeaningMap[term.trim().toLowerCase()];
       relMap.putIfAbsent(wid, () => []).add(
             RelatedWord(
-              term: r['term'] as String,
+              term: term,
               relationType: r['relation_type'] as String,
-              noteZh: r['note_zh'] as String,
+              noteZh: (realMeaning != null && realMeaning.isNotEmpty)
+                  ? realMeaning
+                  : fallbackNote,
             ),
           );
     }
@@ -817,6 +863,28 @@ class GlobalMeowDatabase {
     );
   }
 
+  Future<Set<String>> getWordIdsStartedAsNewToday() async {
+    final database = await db;
+    final nowLocal = DateTime.now();
+    final todayStartMs =
+        DateTime(nowLocal.year, nowLocal.month, nowLocal.day).millisecondsSinceEpoch;
+    final rows = await database.rawQuery(
+      '''
+      SELECT r.word_id
+      FROM review_logs r
+      INNER JOIN (
+        SELECT word_id, MIN(reviewed_at) AS first_at
+        FROM review_logs
+        WHERE reviewed_at >= ?
+        GROUP BY word_id
+      ) f ON f.word_id = r.word_id AND f.first_at = r.reviewed_at
+      WHERE r.state_before = 'new'
+      ''',
+      [todayStartMs],
+    );
+    return {for (final r in rows) r['word_id'] as String};
+  }
+
   Future<DailyStats> getTodayStats() async {
     final database = await db;
     final key = todayKey();
@@ -854,7 +922,11 @@ class GlobalMeowDatabase {
     return map;
   }
 
-  Future<StudySummary> getSummary({int dailyGoal = 1}) async {
+  Future<StudySummary> getSummary({
+    int dailyGoal = 1,
+    String? wordbookId,
+    List<String> mixBookIds = const [],
+  }) async {
     final database = await db;
     final nowMs = _endOfTodayMs();
     final total = Sqflite.firstIntValue(
@@ -871,13 +943,43 @@ class GlobalMeowDatabase {
           ),
         ) ??
         0;
-    final due = Sqflite.firstIntValue(
-          await database.rawQuery(
-            'SELECT COUNT(*) FROM main.fsrs_cards WHERE due_at <= ?',
-            [nowMs],
-          ),
-        ) ??
-        0;
+    final isAll = wordbookId == null || wordbookId == allMixBookId;
+    final hasCustomMix = isAll && mixBookIds.isNotEmpty;
+    final int due;
+    if (hasCustomMix) {
+      final mixPlaceholders = List.filled(mixBookIds.length, '?').join(',');
+      due = Sqflite.firstIntValue(
+            await database.rawQuery(
+              '''
+              SELECT COUNT(DISTINCT c.word_id) FROM main.fsrs_cards c
+              INNER JOIN dict.wordbook_words ww ON ww.word_id = c.word_id
+              WHERE ww.wordbook_id IN ($mixPlaceholders) AND c.due_at <= ?
+              ''',
+              [...mixBookIds, nowMs],
+            ),
+          ) ??
+          0;
+    } else if (isAll) {
+      due = Sqflite.firstIntValue(
+            await database.rawQuery(
+              'SELECT COUNT(*) FROM main.fsrs_cards WHERE due_at <= ?',
+              [nowMs],
+            ),
+          ) ??
+          0;
+    } else {
+      due = Sqflite.firstIntValue(
+            await database.rawQuery(
+              '''
+              SELECT COUNT(*) FROM main.fsrs_cards c
+              INNER JOIN dict.wordbook_words ww ON ww.word_id = c.word_id
+              WHERE ww.wordbook_id = ? AND c.due_at <= ?
+              ''',
+              [wordbookId, nowMs],
+            ),
+          ) ??
+          0;
+    }
 
     final recent = <DailyStats>[];
     final now = DateTime.now();
@@ -975,13 +1077,22 @@ class GlobalMeowDatabase {
     return database.query('daily_stats', where: 'date = ?', whereArgs: [date]);
   }
 
-  Future<Set<String>> getWordIdsReviewedSince(int sinceMs) async {
+  Future<Set<String>> getWordIdsReviewedSince(
+    int sinceMs, {
+    int? graduatedAfterMs,
+  }) async {
     final database = await db;
+    final where = graduatedAfterMs == null
+        ? 'last_reviewed_at IS NOT NULL AND last_reviewed_at >= ?'
+        : 'last_reviewed_at IS NOT NULL AND last_reviewed_at >= ? AND due_at > ?';
+    final whereArgs = graduatedAfterMs == null
+        ? [sinceMs]
+        : [sinceMs, graduatedAfterMs];
     final rows = await database.query(
       'fsrs_cards',
       columns: ['word_id'],
-      where: 'last_reviewed_at IS NOT NULL AND last_reviewed_at >= ?',
-      whereArgs: [sinceMs],
+      where: where,
+      whereArgs: whereArgs,
     );
     return rows
         .map((r) => (r['word_id'] ?? '').toString())
@@ -1054,5 +1165,179 @@ class GlobalMeowDatabase {
         whereArgs: [date],
       );
     }
+  }
+
+  Future<List<Map<String, Object?>>> getReviewLogsModifiedSince(int sinceMs) async {
+    final database = await db;
+    return database.query(
+      'review_logs',
+      columns: ['word_id', 'rating', 'state_before', 'scheduled_days', 'reviewed_at'],
+      where: 'reviewed_at >= ?',
+      whereArgs: [sinceMs],
+      orderBy: 'reviewed_at ASC',
+    );
+  }
+
+  /// Idempotently inserts a synced review log (deduplicated by unique index on word_id + reviewed_at).
+  Future<void> applySyncedReviewLog(Map<String, dynamic> payload) async {
+    final wordId = (payload['word_id'] ?? '').toString();
+    final reviewedAt = (payload['reviewed_at'] as num?)?.toInt() ?? 0;
+    if (wordId.isEmpty || reviewedAt <= 0) return;
+    final database = await db;
+    await database.insert(
+      'review_logs',
+      {
+        'word_id': wordId,
+        'rating': (payload['rating'] as num?)?.toInt() ?? 3,
+        'state_before': (payload['state_before'] ?? 'review').toString(),
+        'scheduled_days': (payload['scheduled_days'] as num?)?.toInt() ?? 0,
+        'reviewed_at': reviewedAt,
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
+  Future<bool> hasReviewLogsForDate(String date) async {
+    final parts = date.split('-');
+    if (parts.length != 3) return false;
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return false;
+    final startMs = DateTime(y, m, d).millisecondsSinceEpoch;
+    final endMs = DateTime(y, m, d, 23, 59, 59, 999).millisecondsSinceEpoch;
+    final database = await db;
+    final cnt = Sqflite.firstIntValue(
+          await database.rawQuery(
+            'SELECT COUNT(*) FROM review_logs WHERE reviewed_at >= ? AND reviewed_at <= ?',
+            [startMs, endMs],
+          ),
+        ) ??
+        0;
+    return cnt > 0;
+  }
+
+  /// Recomputes daily_stats deterministically from deduplicated review_logs for the given
+  /// local calendar dates (YYYY-MM-DD). Guarantees 100% consistent counts across devices
+  /// even when two devices review the same word offline simultaneously.
+  Future<void> recomputeDailyStatsFromLogs(Iterable<String> dates) async {
+    final uniqueDates = dates.where((d) => d.length == 10).toSet();
+    if (uniqueDates.isEmpty) return;
+    final database = await db;
+
+    for (final date in uniqueDates) {
+      final parts = date.split('-');
+      if (parts.length != 3) continue;
+      final y = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      final d = int.tryParse(parts[2]);
+      if (y == null || m == null || d == null) continue;
+      final startMs = DateTime(y, m, d).millisecondsSinceEpoch;
+      final endMs = DateTime(y, m, d, 23, 59, 59, 999).millisecondsSinceEpoch;
+
+      final rows = await database.query(
+        'review_logs',
+        columns: ['word_id', 'rating', 'state_before', 'scheduled_days', 'reviewed_at'],
+        where: 'reviewed_at >= ? AND reviewed_at <= ?',
+        whereArgs: [startMs, endMs],
+        orderBy: 'reviewed_at ASC',
+      );
+      if (rows.isEmpty) continue;
+
+      final byWord = <String, List<Map<String, Object?>>>{};
+      for (final r in rows) {
+        final wid = (r['word_id'] ?? '').toString();
+        if (wid.isEmpty) continue;
+        byWord.putIfAbsent(wid, () => []).add(r);
+      }
+
+      int newCount = 0;
+      int reviewCount = 0;
+      int correctCount = 0;
+      for (final logs in byWord.values) {
+        // Only count words that graduated at least once on this day (scheduled_days >= 1)
+        Map<String, Object?>? firstGraduated;
+        for (final log in logs) {
+          if (((log['scheduled_days'] as int?) ?? 0) >= 1) {
+            firstGraduated = log;
+            break;
+          }
+        }
+        if (firstGraduated == null) continue;
+
+        final startedAsNew = (logs.first['state_before'] ?? '').toString() == 'new';
+        if (startedAsNew) {
+          newCount++;
+        } else {
+          reviewCount++;
+        }
+        final rating = (firstGraduated['rating'] as int?) ?? 0;
+        if (rating >= FsrsRating.good.value) {
+          correctCount++;
+        }
+      }
+
+      final studySeconds = rows.length * 8;
+      final existing = await database.query(
+        'daily_stats',
+        where: 'date = ?',
+        whereArgs: [date],
+      );
+      if (existing.isEmpty) {
+        await database.insert('daily_stats', {
+          'date': date,
+          'new_count': newCount,
+          'review_count': reviewCount,
+          'correct_count': correctCount,
+          'study_seconds': studySeconds,
+        });
+      } else {
+        await database.update(
+          'daily_stats',
+          {
+            'new_count': newCount,
+            'review_count': reviewCount,
+            'correct_count': correctCount,
+            'study_seconds': studySeconds,
+          },
+          where: 'date = ?',
+          whereArgs: [date],
+        );
+      }
+    }
+  }
+
+  /// Returns words matching the mastered criteria used by [getSummary]
+  /// (`state = 'review' AND scheduled_days >= 7`), ordered by retention interval.
+  Future<List<WordEntry>> getMasteredWords({
+    String query = '',
+    int limit = 500,
+  }) async {
+    final database = await db;
+    final trimmed = query.trim();
+    final q = '%$trimmed%';
+    final rows = trimmed.isEmpty
+        ? await database.rawQuery(
+            '''
+            SELECT w.* FROM dict.words w
+            INNER JOIN main.fsrs_cards c ON c.word_id = w.id
+            WHERE c.state = 'review' AND c.scheduled_days >= 7
+            ORDER BY c.scheduled_days DESC, c.last_reviewed_at DESC
+            LIMIT ?
+            ''',
+            [limit],
+          )
+        : await database.rawQuery(
+            '''
+            SELECT w.* FROM dict.words w
+            INNER JOIN main.fsrs_cards c ON c.word_id = w.id
+            WHERE c.state = 'review' AND c.scheduled_days >= 7
+              AND (w.headword LIKE ? OR w.meaning_zh LIKE ?)
+            ORDER BY c.scheduled_days DESC, c.last_reviewed_at DESC
+            LIMIT ?
+            ''',
+            [q, q, limit],
+          );
+    return _hydrateWords(database, rows);
   }
 }
