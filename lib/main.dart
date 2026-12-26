@@ -119,8 +119,13 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
     }
 
     final pages = [
-      HomeScreen(onOpenWordbooks: () => setState(() => _tab = 1)),
-      const WordbooksScreen(),
+      HomeScreen(
+        onOpenWordbooks: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const WordbooksScreen()),
+          );
+        },
+      ),
       const StatsScreen(),
       const ProfileScreen(),
     ];
@@ -158,18 +163,16 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
                       hasMedal: context.select<AppState, bool>((s) => s.hasStreakMedal),
                     ),
                     const SizedBox(height: 24),
-                    _RailItem(icon: Icons.home_rounded, label: '首页', selected: _tab == 0, onTap: () => setState(() => _tab = 0)),
+                    _RailItem(icon: Icons.menu_book_rounded, label: '单词', selected: _tab == 0, onTap: () => setState(() => _tab = 0)),
                     const SizedBox(height: 10),
-                    _RailItem(icon: Icons.collections_bookmark_rounded, label: '词书', selected: _tab == 1, onTap: () => setState(() => _tab = 1)),
-                    const SizedBox(height: 10),
-                    _RailItem(icon: Icons.bar_chart_rounded, label: '统计', selected: _tab == 2, onTap: () => setState(() => _tab = 2)),
+                    _RailItem(icon: Icons.bar_chart_rounded, label: '统计', selected: _tab == 1, onTap: () => setState(() => _tab = 1)),
                     const SizedBox(height: 10),
                     _RailItem(
                       icon: Icons.person_rounded,
                       avatarUrl: avatarUrl,
                       label: '我的',
-                      selected: _tab == 3,
-                      onTap: () => setState(() => _tab = 3),
+                      selected: _tab == 2,
+                      onTap: () => setState(() => _tab = 2),
                     ),
                   ],
                 ),
@@ -206,29 +209,23 @@ class _AppShellState extends State<_AppShell> with WidgetsBindingObserver {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _NavItem(
-                icon: Icons.home_rounded,
-                label: '首页',
+                icon: Icons.menu_book_rounded,
+                label: '单词',
                 selected: _tab == 0,
                 onTap: () => setState(() => _tab = 0),
               ),
               _NavItem(
-                icon: Icons.collections_bookmark_rounded,
-                label: '词书',
-                selected: _tab == 1,
-                onTap: () => setState(() => _tab = 1),
-              ),
-              _NavItem(
                 icon: Icons.bar_chart_rounded,
                 label: '统计',
-                selected: _tab == 2,
-                onTap: () => setState(() => _tab = 2),
+                selected: _tab == 1,
+                onTap: () => setState(() => _tab = 1),
               ),
               _NavItem(
                 icon: Icons.person_rounded,
                 avatarUrl: avatarUrl,
                 label: '我的',
-                selected: _tab == 3,
-                onTap: () => setState(() => _tab = 3),
+                selected: _tab == 2,
+                onTap: () => setState(() => _tab = 2),
               ),
             ],
           ),

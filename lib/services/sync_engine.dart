@@ -112,6 +112,15 @@ class SyncEngine {
           pulledCount++;
           break;
 
+        case 'vocab.phrase_progress':
+          final ppUpdatedAt = (payload['updated_at'] as num?)?.toInt() ?? recUpdatedAt;
+          if (effectiveResetAt > 0 && ppUpdatedAt <= effectiveResetAt) {
+            break;
+          }
+          await state.database.applySyncedPhraseProgress(payload);
+          pulledCount++;
+          break;
+
         case 'vocab.daily_stats':
           if (effectiveResetAt > 0 && recUpdatedAt > 0 && recUpdatedAt <= effectiveResetAt) {
             break;
@@ -374,6 +383,29 @@ class SyncEngine {
             'state_before': log['state_before'] ?? 'review',
             'scheduled_days': log['scheduled_days'] ?? 0,
             'reviewed_at': reviewedAt,
+          },
+        });
+      }
+
+      final phraseRows = await state.database.getPhraseProgressModifiedSince(sinceMs);
+      for (final pr in phraseRows) {
+        final pid = (pr['phrase_id'] ?? '').toString();
+        final updatedAt = (pr['updated_at'] as int?) ?? 0;
+        if (pid.isEmpty || updatedAt <= 0) continue;
+        changes.add({
+          'namespace': 'vocab.phrase_progress',
+          'lang_code': 'en',
+          'entity_id': pid,
+          'updated_at': updatedAt,
+          'deleted': false,
+          'schema_version': 1,
+          'payload': {
+            'phrase_id': pid,
+            'status': pr['status'] ?? 'learning',
+            'attempts': pr['attempts'] ?? 0,
+            'correct_count': pr['correct_count'] ?? 0,
+            'last_mode': pr['last_mode'] ?? '',
+            'updated_at': updatedAt,
           },
         });
       }

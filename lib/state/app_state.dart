@@ -130,12 +130,35 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  String _activePhraseBookId = GlobalMeowDatabase.phraseMixBookId;
+  String get activePhraseBookId => _activePhraseBookId;
+
+  List<String> _phraseMixBookIds = const []; // empty = all phrasebooks
+  List<String> get phraseMixBookIds => _phraseMixBookIds;
+
+  List<Wordbook> _phrasebooks = const [];
+  List<Wordbook> get phrasebooks => _phrasebooks;
+
+  Map<String, int> _phraseSummary = const {'total': 0, 'learned': 0, 'mastered': 0};
+  Map<String, int> get phraseSummary => _phraseSummary;
+
+  Wordbook? get activePhraseBook {
+    if (_phrasebooks.isEmpty) return null;
+    return _phrasebooks.firstWhere(
+      (b) => b.id == _activePhraseBookId,
+      orElse: () => _phrasebooks.first,
+    );
+  }
+
   AccentOption get activeAccent => AccentOption.byId(_accentId);
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _activeBookId = prefs.getString('active_book_id') ?? GlobalMeowDatabase.allMixBookId;
     _mixBookIds = prefs.getStringList('mix_book_ids') ?? const [];
+    _activePhraseBookId =
+        prefs.getString('active_phrase_book_id') ?? GlobalMeowDatabase.phraseMixBookId;
+    _phraseMixBookIds = prefs.getStringList('phrase_mix_book_ids') ?? const [];
     _accentId = prefs.getString('accent_id') ?? AccentOption.defaultAccentId;
     _speechRate = prefs.getDouble('speech_rate') ?? 0.48;
     _dailyNewGoal = prefs.getInt('daily_new_goal') ?? 20;
@@ -650,8 +673,55 @@ class AppState extends ChangeNotifier {
       wordbookId: _activeBookId,
       mixBookIds: _mixBookIds,
     );
+    _phrasebooks = await database.getPhrasebooks(mixBookIds: _phraseMixBookIds);
+    _phraseSummary = await database.getPhraseSummary(
+      phraseBookId: _activePhraseBookId,
+      mixBookIds: _phraseMixBookIds,
+    );
     await LauncherIconService.syncGoldIcon(hasStreakMedal);
     notifyListeners();
+  }
+
+  Future<void> setPhraseMixBookIds(List<String> ids) async {
+    final nonVirtual = _phrasebooks.where((b) => !b.isVirtual).map((b) => b.id).toSet();
+    final cleaned = ids.where(nonVirtual.contains).toSet().toList();
+    _phraseMixBookIds = (nonVirtual.isNotEmpty && cleaned.length >= nonVirtual.length)
+        ? const []
+        : cleaned;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('phrase_mix_book_ids', _phraseMixBookIds);
+    await refresh();
+  }
+
+  Future<void> setActivePhraseBook(String bookId) async {
+    _activePhraseBookId = bookId;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('active_phrase_book_id', bookId);
+    _phraseSummary = await database.getPhraseSummary(
+      phraseBookId: _activePhraseBookId,
+      mixBookIds: _phraseMixBookIds,
+    );
+    notifyListeners();
+  }
+
+  Future<void> recordPhraseResult({
+    required String phraseId,
+    required String mode,
+    required bool passed,
+  }) async {
+    await database.recordPhraseResult(
+      phraseId: phraseId,
+      mode: mode,
+      passed: passed,
+    );
+    _phrasebooks = await database.getPhrasebooks(mixBookIds: _phraseMixBookIds);
+    _phraseSummary = await database.getPhraseSummary(
+      phraseBookId: _activePhraseBookId,
+      mixBookIds: _phraseMixBookIds,
+    );
+    _studyDirty = true;
+    notifyListeners();
+    triggerSync();
   }
 
   Future<void> setMixBookIds(List<String> ids) async {
@@ -672,7 +742,7 @@ class AppState extends ChangeNotifier {
     _activeBookId = bookId;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('active_book_id', bookId);
-    notifyListeners();
+    await refresh();
     await _markSettingsDirty();
   }
 

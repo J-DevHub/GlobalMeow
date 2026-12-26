@@ -12,8 +12,9 @@ class GlobalMeowDatabase {
   static const String _userDbName = 'globalmeow.db';
   static const String _dictDbName = 'dict_en.db';
   static const int _userDbVersion = 1;
-  static const int _dictBundleVersion = 5; // Bump whenever assets/data/dict_en.db.gz updates
+  static const int _dictBundleVersion = 6; // Bump whenever assets/data/dict_en.db.gz updates
   static const String allMixBookId = 'allmix';
+  static const String phraseMixBookId = 'phrase_allmix';
 
   Database? _db;
 
@@ -106,6 +107,16 @@ class GlobalMeowDatabase {
     await database.execute(
       'CREATE INDEX IF NOT EXISTS idx_review_logs_reviewed_at ON review_logs(reviewed_at)',
     );
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS phrase_progress (
+        phrase_id TEXT PRIMARY KEY,
+        status TEXT NOT NULL DEFAULT 'learning',
+        attempts INTEGER NOT NULL DEFAULT 0,
+        correct_count INTEGER NOT NULL DEFAULT 0,
+        last_mode TEXT NOT NULL DEFAULT '',
+        updated_at INTEGER NOT NULL
+      )
+    ''');
   }
 
   static String todayKey([DateTime? dt]) {
@@ -128,6 +139,7 @@ class GlobalMeowDatabase {
           INNER JOIN main.fsrs_cards c ON c.word_id = ww.word_id
           WHERE ww.wordbook_id = wb.id AND c.due_at <= ?) AS due_cnt
       FROM dict.wordbooks wb
+      WHERE wb.category != 'phrase'
       ORDER BY wb.sort_order ASC
     ''', [nowMs]);
 
@@ -1339,5 +1351,416 @@ class GlobalMeowDatabase {
             [q, q, limit],
           );
     return _hydrateWords(database, rows);
+  }
+
+  /// Returns unlearned word count for the given wordbook/mix (used to estimate days to finish).
+  Future<int> getUnlearnedWordCount(
+    String wordbookId, {
+    List<String> mixBookIds = const [],
+  }) async {
+    final database = await db;
+    final isAll = wordbookId == allMixBookId;
+    final hasCustomMix = isAll && mixBookIds.isNotEmpty;
+    if (hasCustomMix) {
+      final placeholders = List.filled(mixBookIds.length, '?').join(',');
+      return Sqflite.firstIntValue(
+            await database.rawQuery(
+              '''
+              SELECT COUNT(DISTINCT ww.word_id) FROM dict.wordbook_words ww
+              LEFT JOIN main.fsrs_cards c ON c.word_id = ww.word_id
+              WHERE ww.wordbook_id IN ($placeholders) AND c.word_id IS NULL
+              ''',
+              mixBookIds,
+            ),
+          ) ??
+          0;
+    }
+    if (isAll) {
+      return Sqflite.firstIntValue(
+            await database.rawQuery(
+              '''
+              SELECT COUNT(*) FROM dict.words w
+              LEFT JOIN main.fsrs_cards c ON c.word_id = w.id
+              WHERE c.word_id IS NULL
+              ''',
+            ),
+          ) ??
+          0;
+    }
+    return Sqflite.firstIntValue(
+          await database.rawQuery(
+            '''
+            SELECT COUNT(*) FROM dict.wordbook_words ww
+            LEFT JOIN main.fsrs_cards c ON c.word_id = ww.word_id
+            WHERE ww.wordbook_id = ? AND c.word_id IS NULL
+            ''',
+            [wordbookId],
+          ),
+        ) ??
+        0;
+  }
+
+  /// Returns all standalone phrasebooks (`category = 'phrase'`) plus the virtual
+  /// `个人短语书` (`phrase_allmix`), using independent `phrase_progress` stats.
+  Future<List<Wordbook>> getPhrasebooks({List<String> mixBookIds = const []}) async {
+    final database = await db;
+    final rows = await database.rawQuery('''
+      SELECT wb.*,
+        wb.word_count AS total_cnt,
+        (SELECT COUNT(*) FROM dict.wordbook_words ww
+          INNER JOIN main.phrase_progress pp ON pp.phrase_id = ww.word_id
+          WHERE ww.wordbook_id = wb.id AND pp.status = 'mastered') AS mastered_cnt
+      FROM dict.wordbooks wb
+      WHERE wb.category = 'phrase'
+      ORDER BY wb.sort_order ASC
+    ''');
+
+    final hasCustomMix = mixBookIds.isNotEmpty;
+    final mixPlaceholders = List.filled(mixBookIds.length, '?').join(',');
+    final allPhraseIdsQuery = hasCustomMix
+        ? 'SELECT COUNT(DISTINCT ww.word_id) FROM dict.wordbook_words ww '
+            'WHERE ww.wordbook_id IN ($mixPlaceholders)'
+        : "SELECT COUNT(DISTINCT ww.word_id) FROM dict.wordbook_words ww "
+            "INNER JOIN dict.wordbooks wb ON wb.id = ww.wordbook_id "
+            "WHERE wb.category = 'phrase'";
+    final allMasteredQuery = hasCustomMix
+        ? 'SELECT COUNT(DISTINCT ww.word_id) FROM dict.wordbook_words ww '
+            'INNER JOIN main.phrase_progress pp ON pp.phrase_id = ww.word_id '
+            "WHERE ww.wordbook_id IN ($mixPlaceholders) AND pp.status = 'mastered'"
+        : 'SELECT COUNT(DISTINCT ww.word_id) FROM dict.wordbook_words ww '
+            "INNER JOIN dict.wordbooks wb ON wb.id = ww.wordbook_id "
+            'INNER JOIN main.phrase_progress pp ON pp.phrase_id = ww.word_id '
+            "WHERE wb.category = 'phrase' AND pp.status = 'mastered'";
+
+    final totalMix = Sqflite.firstIntValue(
+          await database.rawQuery(
+            allPhraseIdsQuery,
+            hasCustomMix ? mixBookIds : const [],
+          ),
+        ) ??
+        0;
+    final masteredMix = Sqflite.firstIntValue(
+          await database.rawQuery(
+            allMasteredQuery,
+            hasCustomMix ? mixBookIds : const [],
+          ),
+        ) ??
+        0;
+
+    final list = <Wordbook>[
+      Wordbook(
+        id: phraseMixBookId,
+        langCode: 'en',
+        category: 'phrase_mix',
+        title: '个人短语书',
+        subtitle: hasCustomMix ? '已选 ${mixBookIds.length} 本短语书融合' : '融合全部短语书自由练习',
+        description: '自由勾选要组合学习的短语书，按组（5条/组）与单元（4组/单元）进行拼写、听写与复述训练。',
+        coverAsset: 'assets/covers/mix.jpg',
+        accentHex: '#0D9488',
+        levelTag: hasCustomMix ? '${mixBookIds.length}本' : '全部',
+        wordCount: totalMix,
+        masteredCount: masteredMix,
+        dueCount: 0,
+        sortOrder: 0,
+        isVirtual: true,
+      ),
+    ];
+
+    for (final r in rows) {
+      list.add(
+        Wordbook(
+          id: r['id'] as String,
+          langCode: (r['lang_code'] as String?) ?? 'en',
+          category: (r['category'] as String?) ?? 'phrase',
+          title: (r['title'] as String?) ?? '',
+          subtitle: (r['subtitle'] as String?) ?? '',
+          description: (r['description'] as String?) ?? '',
+          coverAsset: (r['cover_asset'] as String?) ?? 'assets/covers/phr_verbs.jpg',
+          accentHex: (r['accent_hex'] as String?) ?? '#0D9488',
+          levelTag: (r['level_tag'] as String?) ?? 'Phrases',
+          wordCount: (r['total_cnt'] as int?) ?? 0,
+          masteredCount: (r['mastered_cnt'] as int?) ?? 0,
+          dueCount: 0,
+          sortOrder: (r['sort_order'] as int?) ?? 0,
+        ),
+      );
+    }
+    return list;
+  }
+
+  /// Independent summary counts for the active phrasebook (`total`, `learned`, `mastered`).
+  Future<Map<String, int>> getPhraseSummary({
+    required String phraseBookId,
+    List<String> mixBookIds = const [],
+  }) async {
+    final database = await db;
+    final isMix = phraseBookId == phraseMixBookId;
+    final hasCustomMix = isMix && mixBookIds.isNotEmpty;
+    final mixPlaceholders = List.filled(mixBookIds.length, '?').join(',');
+
+    final total = hasCustomMix
+        ? (Sqflite.firstIntValue(
+              await database.rawQuery(
+                'SELECT COUNT(DISTINCT word_id) FROM dict.wordbook_words WHERE wordbook_id IN ($mixPlaceholders)',
+                mixBookIds,
+              ),
+            ) ??
+            0)
+        : isMix
+            ? (Sqflite.firstIntValue(
+                  await database.rawQuery(
+                    "SELECT COUNT(DISTINCT ww.word_id) FROM dict.wordbook_words ww "
+                    "INNER JOIN dict.wordbooks wb ON wb.id = ww.wordbook_id "
+                    "WHERE wb.category = 'phrase'",
+                  ),
+                ) ??
+                0)
+            : (Sqflite.firstIntValue(
+                  await database.rawQuery(
+                    'SELECT COUNT(*) FROM dict.wordbook_words WHERE wordbook_id = ?',
+                    [phraseBookId],
+                  ),
+                ) ??
+                0);
+
+    final learned = hasCustomMix
+        ? (Sqflite.firstIntValue(
+              await database.rawQuery(
+                'SELECT COUNT(DISTINCT ww.word_id) FROM dict.wordbook_words ww '
+                'INNER JOIN main.phrase_progress pp ON pp.phrase_id = ww.word_id '
+                'WHERE ww.wordbook_id IN ($mixPlaceholders)',
+                mixBookIds,
+              ),
+            ) ??
+            0)
+        : isMix
+            ? (Sqflite.firstIntValue(
+                  await database.rawQuery(
+                    "SELECT COUNT(DISTINCT ww.word_id) FROM dict.wordbook_words ww "
+                    "INNER JOIN dict.wordbooks wb ON wb.id = ww.wordbook_id "
+                    'INNER JOIN main.phrase_progress pp ON pp.phrase_id = ww.word_id '
+                    "WHERE wb.category = 'phrase'",
+                  ),
+                ) ??
+                0)
+            : (Sqflite.firstIntValue(
+                  await database.rawQuery(
+                    'SELECT COUNT(*) FROM dict.wordbook_words ww '
+                    'INNER JOIN main.phrase_progress pp ON pp.phrase_id = ww.word_id '
+                    'WHERE ww.wordbook_id = ?',
+                    [phraseBookId],
+                  ),
+                ) ??
+                0);
+
+    final mastered = hasCustomMix
+        ? (Sqflite.firstIntValue(
+              await database.rawQuery(
+                'SELECT COUNT(DISTINCT ww.word_id) FROM dict.wordbook_words ww '
+                'INNER JOIN main.phrase_progress pp ON pp.phrase_id = ww.word_id '
+                "WHERE ww.wordbook_id IN ($mixPlaceholders) AND pp.status = 'mastered'",
+                mixBookIds,
+              ),
+            ) ??
+            0)
+        : isMix
+            ? (Sqflite.firstIntValue(
+                  await database.rawQuery(
+                    "SELECT COUNT(DISTINCT ww.word_id) FROM dict.wordbook_words ww "
+                    "INNER JOIN dict.wordbooks wb ON wb.id = ww.wordbook_id "
+                    'INNER JOIN main.phrase_progress pp ON pp.phrase_id = ww.word_id '
+                    "WHERE wb.category = 'phrase' AND pp.status = 'mastered'",
+                  ),
+                ) ??
+                0)
+            : (Sqflite.firstIntValue(
+                  await database.rawQuery(
+                    'SELECT COUNT(*) FROM dict.wordbook_words ww '
+                    'INNER JOIN main.phrase_progress pp ON pp.phrase_id = ww.word_id '
+                    "WHERE ww.wordbook_id = ? AND pp.status = 'mastered'",
+                    [phraseBookId],
+                  ),
+                ) ??
+                0);
+
+    return {'total': total, 'learned': learned, 'mastered': mastered};
+  }
+
+  /// Returns ordered phrase entries belonging to a phrasebook (or `phrase_allmix`).
+  Future<List<WordEntry>> getPhrasesByBook(
+    String phraseBookId, {
+    List<String> mixBookIds = const [],
+    int limit = 2000,
+  }) async {
+    final database = await db;
+    final isMix = phraseBookId == phraseMixBookId;
+    final hasCustomMix = isMix && mixBookIds.isNotEmpty;
+    final mixPlaceholders = List.filled(mixBookIds.length, '?').join(',');
+
+    final rows = hasCustomMix
+        ? await database.rawQuery(
+            '''
+            SELECT DISTINCT w.* FROM dict.words w
+            INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
+            WHERE ww.wordbook_id IN ($mixPlaceholders)
+            ORDER BY ww.wordbook_id ASC, ww.sort_order ASC
+            LIMIT ?
+            ''',
+            [...mixBookIds, limit],
+          )
+        : isMix
+            ? await database.rawQuery(
+                '''
+                SELECT DISTINCT w.* FROM dict.words w
+                INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
+                INNER JOIN dict.wordbooks wb ON wb.id = ww.wordbook_id
+                WHERE wb.category = 'phrase'
+                ORDER BY wb.sort_order ASC, ww.sort_order ASC
+                LIMIT ?
+                ''',
+                [limit],
+              )
+            : await database.rawQuery(
+                '''
+                SELECT w.* FROM dict.words w
+                INNER JOIN dict.wordbook_words ww ON ww.word_id = w.id
+                WHERE ww.wordbook_id = ?
+                ORDER BY ww.sort_order ASC
+                LIMIT ?
+                ''',
+                [phraseBookId, limit],
+              );
+    return _hydrateWords(database, rows);
+  }
+
+  Future<Map<String, String>> getPhraseProgressMap(Iterable<String> phraseIds) async {
+    final ids = phraseIds.toSet().toList();
+    if (ids.isEmpty) return const {};
+    final database = await db;
+    final result = <String, String>{};
+    const chunkSize = 400;
+    for (var i = 0; i < ids.length; i += chunkSize) {
+      final chunk = ids.sublist(
+        i,
+        i + chunkSize > ids.length ? ids.length : i + chunkSize,
+      );
+      final placeholders = List.filled(chunk.length, '?').join(',');
+      final rows = await database.rawQuery(
+        'SELECT phrase_id, status FROM main.phrase_progress WHERE phrase_id IN ($placeholders)',
+        chunk,
+      );
+      for (final r in rows) {
+        result[(r['phrase_id'] ?? '').toString()] = (r['status'] ?? 'learning').toString();
+      }
+    }
+    return result;
+  }
+
+  Future<void> recordPhraseResult({
+    required String phraseId,
+    required String mode,
+    required bool passed,
+  }) async {
+    final database = await db;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final existing = await database.query(
+      'phrase_progress',
+      where: 'phrase_id = ?',
+      whereArgs: [phraseId],
+    );
+    if (existing.isEmpty) {
+      await database.insert('phrase_progress', {
+        'phrase_id': phraseId,
+        'status': passed ? 'mastered' : 'learning',
+        'attempts': 1,
+        'correct_count': passed ? 1 : 0,
+        'last_mode': mode,
+        'updated_at': nowMs,
+      });
+    } else {
+      final row = existing.first;
+      final prevStatus = (row['status'] ?? 'learning').toString();
+      await database.update(
+        'phrase_progress',
+        {
+          'status': passed ? 'mastered' : prevStatus,
+          'attempts': ((row['attempts'] as int?) ?? 0) + 1,
+          'correct_count': ((row['correct_count'] as int?) ?? 0) + (passed ? 1 : 0),
+          'last_mode': mode,
+          'updated_at': nowMs,
+        },
+        where: 'phrase_id = ?',
+        whereArgs: [phraseId],
+      );
+    }
+  }
+
+  Future<List<Map<String, Object?>>> getPhraseProgressModifiedSince(int sinceMs) async {
+    final database = await db;
+    return database.query(
+      'phrase_progress',
+      where: 'updated_at >= ?',
+      whereArgs: [sinceMs],
+      orderBy: 'updated_at ASC',
+    );
+  }
+
+  /// Idempotently merges a synced phrase_progress row (keeps mastered status once reached
+  /// and takes max attempts/correct_count for monotonic cross-device convergence).
+  Future<void> applySyncedPhraseProgress(Map<String, dynamic> payload) async {
+    final phraseId = (payload['phrase_id'] ?? '').toString();
+    if (phraseId.isEmpty) return;
+    final remoteUpdated = (payload['updated_at'] as num?)?.toInt() ?? 0;
+    final remoteStatus = (payload['status'] ?? 'learning').toString();
+    final remoteAttempts = (payload['attempts'] as num?)?.toInt() ?? 0;
+    final remoteCorrect = (payload['correct_count'] as num?)?.toInt() ?? 0;
+    final remoteMode = (payload['last_mode'] ?? '').toString();
+
+    final database = await db;
+    final existing = await database.query(
+      'phrase_progress',
+      where: 'phrase_id = ?',
+      whereArgs: [phraseId],
+    );
+    if (existing.isEmpty) {
+      await database.insert('phrase_progress', {
+        'phrase_id': phraseId,
+        'status': remoteStatus,
+        'attempts': remoteAttempts,
+        'correct_count': remoteCorrect,
+        'last_mode': remoteMode,
+        'updated_at': remoteUpdated,
+      });
+      return;
+    }
+
+    final row = existing.first;
+    final localUpdated = (row['updated_at'] as int?) ?? 0;
+    final localStatus = (row['status'] ?? 'learning').toString();
+    final localAttempts = (row['attempts'] as int?) ?? 0;
+    final localCorrect = (row['correct_count'] as int?) ?? 0;
+    final localMode = (row['last_mode'] ?? '').toString();
+
+    final mergedStatus =
+        (localStatus == 'mastered' || remoteStatus == 'mastered') ? 'mastered' : 'learning';
+    final mergedAttempts = remoteAttempts > localAttempts ? remoteAttempts : localAttempts;
+    final mergedCorrect = remoteCorrect > localCorrect ? remoteCorrect : localCorrect;
+    final mergedMode = remoteUpdated >= localUpdated && remoteMode.isNotEmpty
+        ? remoteMode
+        : localMode;
+    final mergedUpdated = remoteUpdated > localUpdated ? remoteUpdated : localUpdated;
+
+    await database.update(
+      'phrase_progress',
+      {
+        'status': mergedStatus,
+        'attempts': mergedAttempts,
+        'correct_count': mergedCorrect,
+        'last_mode': mergedMode,
+        'updated_at': mergedUpdated,
+      },
+      where: 'phrase_id = ?',
+      whereArgs: [phraseId],
+    );
   }
 }

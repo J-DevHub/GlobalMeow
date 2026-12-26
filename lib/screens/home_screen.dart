@@ -5,13 +5,21 @@ import '../domain/models.dart';
 import '../state/app_state.dart';
 import 'dictionary_search_screen.dart';
 import 'mastered_words_screen.dart';
+import 'phrase_study_screen.dart';
 import 'study_screen.dart';
 import 'wordbooks_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final VoidCallback onOpenWordbooks;
 
   const HomeScreen({super.key, required this.onOpenWordbooks});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int _subTab = 0; // 0 = 单词, 1 = 短语
 
   @override
   Widget build(BuildContext context) {
@@ -36,37 +44,27 @@ class HomeScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
             children: [
-            // Top bar
+            // Top bar with 单词 | 短语 sub-tabs on the left
             Row(
               children: [
                 GlobalMeowMascotIcon(
-                  size: 42,
-                  borderRadius: 13,
+                  size: 38,
+                  borderRadius: 12,
                   hasMedal: state.hasStreakMedal,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '歪果喵',
-                        style: TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                          color: p.text,
-                        ),
-                      ),
-                      Text(
-                        'GlobalMeow · 每天一点点',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: p.textMuted),
-                      ),
-                    ],
-                  ),
+                const SizedBox(width: 14),
+                _HomeSubTab(
+                  label: '单词',
+                  selected: _subTab == 0,
+                  onTap: () => setState(() => _subTab = 0),
                 ),
+                const SizedBox(width: 20),
+                _HomeSubTab(
+                  label: '短语',
+                  selected: _subTab == 1,
+                  onTap: () => setState(() => _subTab = 1),
+                ),
+                const Spacer(),
                 LCSelect<String>(
                   title: '选择默认口音',
                   value: state.accentId,
@@ -107,6 +105,7 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 14),
 
+            if (_subTab == 1) ..._buildPhraseSection(context, p, state) else ...[
             // Global dictionary search bar
             GestureDetector(
               onTap: () {
@@ -358,14 +357,25 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 GestureDetector(
-                  onTap: onOpenWordbooks,
-                  child: Text(
-                    '全部 ${state.wordbooks.length} 本',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: p.primary,
-                    ),
+                  onTap: widget.onOpenWordbooks,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '我的书桌',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: p.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 16,
+                        color: p.primary,
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -373,17 +383,22 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 12),
             SizedBox(
               height: 214,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: state.wordbooks.take(7).length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (ctx, i) {
-                  final book = state.wordbooks[i];
-                  final isCurrent = book.id == state.activeBookId;
-                  return _CoverCarouselCard(
-                    book: book,
-                    isCurrent: isCurrent,
-                    onTap: () {
+              child: () {
+                final featuredBooks = state.wordbooks
+                    .where((b) => b.category != 'phrase')
+                    .take(7)
+                    .toList();
+                return ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: featuredBooks.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (ctx, i) {
+                    final book = featuredBooks[i];
+                    final isCurrent = book.id == state.activeBookId;
+                    return _CoverCarouselCard(
+                      book: book,
+                      isCurrent: isCurrent,
+                      onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => WordbookDetailScreen(book: book),
@@ -392,11 +407,280 @@ class HomeScreen extends StatelessWidget {
                     },
                   );
                 },
-              ),
+              );
+              }(),
             ),
+            ],
           ],
         ),
         ),
+      ),
+    );
+  }
+
+  List<Widget> _buildPhraseSection(
+    BuildContext context,
+    GlobalMeowPalette p,
+    AppState state,
+  ) {
+    final activePhraseBook = state.activePhraseBook;
+    final phraseSummary = state.phraseSummary;
+    final total = phraseSummary['total'] ?? 0;
+    final learned = phraseSummary['learned'] ?? 0;
+    final mastered = phraseSummary['mastered'] ?? 0;
+    final progress = total <= 0 ? 0.0 : (mastered / total).clamp(0.0, 1.0);
+    const perUnit = kPhrasesPerGroup * kGroupsPerUnit;
+    final unitCount = (total / perUnit).ceil();
+    final remaining = (total - mastered).clamp(0, total);
+    final phrasebooks = state.phrasebooks;
+
+    return [
+      LCCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 98,
+                  height: 98,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SizedBox(
+                        width: 94,
+                        height: 94,
+                        child: CircularProgressIndicator(
+                          value: progress,
+                          strokeWidth: 9,
+                          backgroundColor: p.surfaceAlt,
+                          color: const Color(0xFF0D9488),
+                          strokeCap: StrokeCap.round,
+                        ),
+                      ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '$mastered',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: p.text,
+                            ),
+                          ),
+                          Text(
+                            '/ $total',
+                            style: TextStyle(fontSize: 11, color: p.textMuted),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 18),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      LCBadge(
+                        text: '共 $unitCount 单元 · $kGroupsPerUnit 组/单元',
+                        color: const Color(0xFF0D9488),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '已掌握 $mastered / $total 条',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: p.text,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '已学 $learned · 待掌握 $remaining',
+                        style: TextStyle(fontSize: 12.5, color: p.textSecondary),
+                      ),
+                      if (activePhraseBook != null) ...[
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: Image.asset(
+                                activePhraseBook.coverAsset,
+                                width: 20,
+                                height: 24,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                activePhraseBook.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            LCButton(
+              label: learned > 0 ? '继续学习短语' : '开始学习短语',
+              icon: Icons.play_arrow_rounded,
+              expanded: true,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              onPressed: activePhraseBook == null
+                  ? null
+                  : () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => PhraseUnitsScreen(book: activePhraseBook),
+                        ),
+                      );
+                    },
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      Row(
+        children: [
+          _MiniStatCard(
+            label: '已学短语',
+            value: '$learned',
+            color: p.primary,
+          ),
+          const SizedBox(width: 10),
+          _MiniStatCard(
+            label: '待掌握',
+            value: '$remaining',
+            color: GlobalMeowColors.hard,
+          ),
+          const SizedBox(width: 10),
+          _MiniStatCard(
+            label: '已掌握',
+            value: '$mastered',
+            color: GlobalMeowColors.good,
+          ),
+        ],
+      ),
+      const SizedBox(height: 24),
+      Row(
+        children: [
+          Text(
+            '精选短语书',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: p.text,
+            ),
+          ),
+          const Spacer(),
+          GestureDetector(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const WordbooksScreen(initialTab: 1),
+                ),
+              );
+            },
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '我的书桌',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: p.primary,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.chevron_right_rounded, size: 16, color: p.primary),
+              ],
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      SizedBox(
+        height: 214,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: phrasebooks.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 12),
+          itemBuilder: (ctx, i) {
+            final book = phrasebooks[i];
+            final isCurrent = book.id == state.activePhraseBookId;
+            return _CoverCarouselCard(
+              book: book,
+              isCurrent: isCurrent,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PhraseUnitsScreen(book: book),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    ];
+  }
+}
+
+class _HomeSubTab extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _HomeSubTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = GlobalMeowPalette.of(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: selected ? 20 : 17,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+              color: selected ? p.text : p.textMuted,
+            ),
+          ),
+          const SizedBox(height: 3),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: selected ? 22 : 0,
+            height: 3.5,
+            decoration: BoxDecoration(
+              color: p.primary,
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+        ],
       ),
     );
   }
