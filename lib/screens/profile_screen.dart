@@ -688,7 +688,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '学习目标 · 语音与口音 · 语音引擎 · 外观与数据',
+                                '语音与口音 · 语音引擎 · 外观与数据',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(

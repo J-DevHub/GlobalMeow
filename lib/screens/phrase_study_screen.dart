@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:speech_to_text/speech_to_text.dart';
 import '../design_system/design_system.dart';
 import '../domain/models.dart';
 import '../state/app_state.dart';
@@ -9,7 +8,7 @@ import 'word_detail_screen.dart';
 const int kPhrasesPerGroup = 5;
 const int kGroupsPerUnit = 4; // 20 phrases per unit
 
-enum PhraseTrainMode { spelling, dictation, retelling }
+enum PhraseTrainMode { spelling, dictation }
 
 extension PhraseTrainModeX on PhraseTrainMode {
   String get key => name;
@@ -20,19 +19,15 @@ extension PhraseTrainModeX on PhraseTrainMode {
         return '拼写模式';
       case PhraseTrainMode.dictation:
         return '听写模式';
-      case PhraseTrainMode.retelling:
-        return '复述模式';
     }
   }
 
   String get subtitle {
     switch (this) {
       case PhraseTrainMode.spelling:
-        return '看释义拼出短语';
+        return '看释义/例句拼出短语';
       case PhraseTrainMode.dictation:
         return '听发音写出短语';
-      case PhraseTrainMode.retelling:
-        return '遮挡提示并复述';
     }
   }
 
@@ -42,13 +37,12 @@ extension PhraseTrainModeX on PhraseTrainMode {
         return Icons.edit_rounded;
       case PhraseTrainMode.dictation:
         return Icons.hearing_rounded;
-      case PhraseTrainMode.retelling:
-        return Icons.record_voice_over_rounded;
     }
   }
 }
 
-/// Displays a phrasebook divided into Units (4 groups/unit) and Groups (5 phrases/group).
+/// Displays a phrasebook divided into Units (4 groups/unit) and Groups (5 phrases/group),
+/// with a sticky bottom button that automatically continues from the user's progress.
 class PhraseUnitsScreen extends StatefulWidget {
   final Wordbook book;
 
@@ -70,6 +64,30 @@ class _PhraseUnitsScreenState extends State<PhraseUnitsScreen> {
     _load();
   }
 
+  ({int unitIndex, int groupIndex, List<WordEntry> phrases})? _findNextGroup() {
+    if (_phrases.isEmpty) return null;
+    const perUnit = kPhrasesPerGroup * kGroupsPerUnit;
+    final unitCount = (_phrases.length / perUnit).ceil();
+    for (var u = 0; u < unitCount; u++) {
+      final uStart = u * perUnit;
+      final uEnd = (uStart + perUnit).clamp(0, _phrases.length);
+      final unitItems = _phrases.sublist(uStart, uEnd);
+      final gCount = (unitItems.length / kPhrasesPerGroup).ceil();
+      for (var g = 0; g < gCount; g++) {
+        final gStart = g * kPhrasesPerGroup;
+        final gEnd = (gStart + kPhrasesPerGroup).clamp(0, unitItems.length);
+        final groupItems = unitItems.sublist(gStart, gEnd);
+        final doneAll = groupItems.every((w) => _progress[w.id] == 'mastered');
+        if (!doneAll) {
+          return (unitIndex: u, groupIndex: g, phrases: groupItems);
+        }
+      }
+    }
+    // All mastered: loop back to first group for review
+    final firstEnd = kPhrasesPerGroup.clamp(0, _phrases.length);
+    return (unitIndex: 0, groupIndex: 0, phrases: _phrases.sublist(0, firstEnd));
+  }
+
   Future<void> _load() async {
     final state = context.read<AppState>();
     final items = await state.database.getPhrasesByBook(
@@ -83,7 +101,25 @@ class _PhraseUnitsScreenState extends State<PhraseUnitsScreen> {
       _phrases = items;
       _progress = map;
       _loading = false;
+      final next = _findNextGroup();
+      if (next != null) {
+        _expandedUnit = next.unitIndex;
+      }
     });
+  }
+
+  Future<void> _openGroup(int unitIdx, int groupIdx, List<WordEntry> groupItems) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PhraseGroupPreviewScreen(
+          book: widget.book,
+          unitIndex: unitIdx,
+          groupIndex: groupIdx,
+          phrases: groupItems,
+        ),
+      ),
+    );
+    if (mounted) _load();
   }
 
   @override
@@ -95,6 +131,8 @@ class _PhraseUnitsScreenState extends State<PhraseUnitsScreen> {
         _phrases.where((w) => _progress[w.id] == 'mastered').length;
     const perUnit = kPhrasesPerGroup * kGroupsPerUnit;
     final unitCount = (_phrases.length / perUnit).ceil();
+    final nextGroup = _findNextGroup();
+    final hasAnyProgress = _progress.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -149,67 +187,95 @@ class _PhraseUnitsScreenState extends State<PhraseUnitsScreen> {
             ? const Center(child: CircularProgressIndicator())
             : LCConstrainedBody(
                 maxWidth: 760,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+                child: Column(
                   children: [
-                    LCCard(
-                      padding: const EdgeInsets.all(18),
-                      child: Row(
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.asset(
-                              widget.book.coverAsset,
-                              width: 58,
-                              height: 76,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          LCCard(
+                            padding: const EdgeInsets.all(18),
+                            child: Row(
                               children: [
-                                Text(
-                                  widget.book.title,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    color: p.text,
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Image.asset(
+                                    widget.book.coverAsset,
+                                    width: 58,
+                                    height: 76,
+                                    fit: BoxFit.cover,
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '$unitCount 单元 · 共 ${_phrases.length} 条短语（$kGroupsPerUnit 组/单元，$kPhrasesPerGroup 条/组）',
-                                  style: TextStyle(fontSize: 12, color: p.textMuted),
-                                ),
-                                const SizedBox(height: 10),
-                                LCProgressBar(
-                                  value: _phrases.isEmpty
-                                      ? 0
-                                      : (masteredCount / _phrases.length).clamp(0.0, 1.0),
-                                  height: 6,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '已掌握 $masteredCount / ${_phrases.length}',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: p.textSecondary,
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        widget.book.title,
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w800,
+                                          color: p.text,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '$unitCount 单元 · 共 ${_phrases.length} 条短语（$kGroupsPerUnit 组/单元，$kPhrasesPerGroup 条/组）',
+                                        style: TextStyle(fontSize: 12, color: p.textMuted),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      LCProgressBar(
+                                        value: _phrases.isEmpty
+                                            ? 0
+                                            : (masteredCount / _phrases.length).clamp(0.0, 1.0),
+                                        height: 6,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '已掌握 $masteredCount / ${_phrases.length}',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: p.textSecondary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
                           ),
+                          const SizedBox(height: 16),
+                          for (var u = 0; u < unitCount; u++) ...[
+                            _buildUnitCard(p, u, perUnit),
+                            const SizedBox(height: 12),
+                          ],
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    for (var u = 0; u < unitCount; u++) ...[
-                      _buildUnitCard(p, u, perUnit),
-                      const SizedBox(height: 12),
-                    ],
+                    if (nextGroup != null)
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+                        decoration: BoxDecoration(
+                          color: p.bg,
+                          border: Border(
+                            top: BorderSide(color: p.border.withValues(alpha: 0.6)),
+                          ),
+                        ),
+                        child: LCButton(
+                          label: hasAnyProgress
+                              ? '继续学习（第 ${nextGroup.unitIndex + 1} 单元 · 第 ${nextGroup.groupIndex + 1} 组）'
+                              : '开始学习',
+                          icon: Icons.play_arrow_rounded,
+                          expanded: true,
+                          onPressed: () => _openGroup(
+                            nextGroup.unitIndex,
+                            nextGroup.groupIndex,
+                            nextGroup.phrases,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -323,19 +389,7 @@ class _PhraseUnitsScreenState extends State<PhraseUnitsScreen> {
       borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
       child: InkWell(
         borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
-        onTap: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => PhraseGroupPreviewScreen(
-                book: widget.book,
-                unitIndex: unitIdx,
-                groupIndex: groupIdx,
-                phrases: groupItems,
-              ),
-            ),
-          );
-          if (mounted) _load();
-        },
+        onTap: () => _openGroup(unitIdx, groupIdx, groupItems),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Row(
@@ -371,7 +425,9 @@ class _PhraseUnitsScreenState extends State<PhraseUnitsScreen> {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  doneAll ? '已完成 $mastered/${groupItems.length}' : '$mastered/${groupItems.length}',
+                  doneAll
+                      ? '已完成 $mastered/${groupItems.length}'
+                      : '$mastered/${groupItems.length}',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -389,7 +445,7 @@ class _PhraseUnitsScreenState extends State<PhraseUnitsScreen> {
   }
 }
 
-/// Preview list for a single 5-phrase group, with GO! button and mode picker.
+/// Preview list for a single 5-phrase group, with GO! button and 2-mode picker.
 class PhraseGroupPreviewScreen extends StatelessWidget {
   final Wordbook book;
   final int unitIndex;
@@ -435,8 +491,8 @@ class PhraseGroupPreviewScreen extends StatelessWidget {
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 160),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 14,
+                                horizontal: 10,
+                                vertical: 16,
                               ),
                               decoration: BoxDecoration(
                                 color: selected == mode
@@ -452,14 +508,14 @@ class PhraseGroupPreviewScreen extends StatelessWidget {
                                 children: [
                                   Icon(
                                     mode.icon,
-                                    size: 26,
+                                    size: 28,
                                     color: selected == mode ? p.primary : p.textSecondary,
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
                                     mode.title,
                                     style: TextStyle(
-                                      fontSize: 13.5,
+                                      fontSize: 14,
                                       fontWeight: FontWeight.w800,
                                       color: p.text,
                                     ),
@@ -469,7 +525,7 @@ class PhraseGroupPreviewScreen extends StatelessWidget {
                                     mode.subtitle,
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 11.5,
                                       color: p.textMuted,
                                     ),
                                   ),
@@ -479,7 +535,7 @@ class PhraseGroupPreviewScreen extends StatelessWidget {
                           ),
                         ),
                         if (mode != PhraseTrainMode.values.last)
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 12),
                       ],
                     ],
                   ),
@@ -623,7 +679,8 @@ class PhraseGroupPreviewScreen extends StatelessWidget {
   }
 }
 
-/// Interactive trainer for a 5-phrase group supporting Spelling, Dictation, and Retelling.
+/// Interactive trainer for a 5-phrase group supporting Spelling and Dictation,
+/// filling typed words directly into the inline blanks above and showing feedback at the top.
 class PhraseTrainerScreen extends StatefulWidget {
   final String title;
   final List<WordEntry> phrases;
@@ -642,21 +699,18 @@ class PhraseTrainerScreen extends StatefulWidget {
 
 class _PhraseTrainerScreenState extends State<PhraseTrainerScreen> {
   final TextEditingController _inputCtrl = TextEditingController();
-  final SpeechToText _stt = SpeechToText();
+  final FocusNode _focusNode = FocusNode();
   int _index = 0;
   int _passedCount = 0;
   bool _showHint = false;
-  bool _revealedRetell = false;
   bool? _lastCorrect;
-  bool _sttAvailable = false;
-  bool _sttInitialized = false;
-  bool _isListening = false;
-  String _spokenText = '';
-  String _sttMessage = '';
 
   @override
   void initState() {
     super.initState();
+    _inputCtrl.addListener(() {
+      if (mounted) setState(() {});
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && widget.mode == PhraseTrainMode.dictation && widget.phrases.isNotEmpty) {
         context.read<AppState>().audio.speak(
@@ -669,8 +723,8 @@ class _PhraseTrainerScreenState extends State<PhraseTrainerScreen> {
 
   @override
   void dispose() {
-    _stt.stop();
     _inputCtrl.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -680,102 +734,25 @@ class _PhraseTrainerScreenState extends State<PhraseTrainerScreen> {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
-  bool _matchesSpoken(String spoken, String target) {
-    final sNorm = _normalize(spoken);
-    final tNorm = _normalize(target);
-    if (sNorm.isEmpty || tNorm.isEmpty) return false;
-    if (sNorm == tNorm || sNorm.contains(tNorm)) return true;
-    final targetWords = tNorm.split(' ').where((w) => w.isNotEmpty).toList();
-    final spokenWords = sNorm.split(' ').where((w) => w.isNotEmpty).toSet();
-    if (targetWords.isEmpty) return false;
-    final matched = targetWords.where(spokenWords.contains).length;
-    return matched == targetWords.length ||
-        (targetWords.length >= 3 && matched >= targetWords.length - 1);
-  }
-
-  Future<void> _toggleListening() async {
-    if (_isListening) {
-      await _stt.stop();
-      if (mounted) setState(() => _isListening = false);
-      return;
-    }
-
-    if (!_sttInitialized) {
-      try {
-        final ok = await _stt.initialize(
-          onStatus: (status) {
-            if (!mounted) return;
-            if (status == 'done' || status == 'notListening') {
-              setState(() => _isListening = false);
-            }
-          },
-          onError: (err) {
-            if (!mounted) return;
-            setState(() {
-              _isListening = false;
-              _sttMessage = '语音识别不可用：${err.errorMsg}';
-            });
-          },
+  ({String prefix, String suffix, String promptZh, bool hasSentence}) _splitPrompt(
+    WordEntry item,
+  ) {
+    final lowerHead = item.headword.trim().toLowerCase();
+    for (final ex in item.examples) {
+      final idx = ex.sentence.toLowerCase().indexOf(lowerHead);
+      if (idx >= 0) {
+        return (
+          prefix: ex.sentence.substring(0, idx),
+          suffix: ex.sentence.substring(idx + lowerHead.length),
+          promptZh: ex.translationZh.isNotEmpty ? ex.translationZh : item.meaningZh,
+          hasSentence: true,
         );
-        _sttInitialized = true;
-        _sttAvailable = ok;
-      } catch (_) {
-        _sttInitialized = true;
-        _sttAvailable = false;
       }
     }
-
-    if (!_sttAvailable) {
-      if (mounted) {
-        setState(() {
-          _sttMessage = '当前设备未检测到可用的本地语音识别服务，请使用下方自评按钮';
-        });
-      }
-      return;
-    }
-
-    if (!mounted) return;
-    final state = context.read<AppState>();
-    final locale = state.accentId.replaceAll('-', '_');
-    setState(() {
-      _isListening = true;
-      _spokenText = '';
-      _sttMessage = '';
-      _lastCorrect = null;
-    });
-
-    await _stt.listen(
-      listenOptions: SpeechListenOptions(
-        localeId: locale.startsWith('en_') ? locale : 'en_US',
-        partialResults: true,
-        cancelOnError: true,
-        listenMode: ListenMode.confirmation,
-      ),
-      onResult: (result) {
-        if (!mounted || _index >= widget.phrases.length) return;
-        final text = result.recognizedWords.trim();
-        final item = widget.phrases[_index];
-        final matched = _matchesSpoken(text, item.headword);
-        setState(() {
-          _spokenText = text;
-          if (result.finalResult || matched) {
-            _lastCorrect = matched;
-            _revealedRetell = true;
-            if (matched) _isListening = false;
-          }
-        });
-        if (matched) {
-          _stt.stop();
-        }
-      },
-    );
+    return (prefix: '', suffix: '', promptZh: item.meaningZh, hasSentence: false);
   }
 
   Future<void> _submitResult(bool passed) async {
-    if (_isListening) {
-      await _stt.stop();
-    }
-    if (!mounted) return;
     final state = context.read<AppState>();
     final item = widget.phrases[_index];
     await state.recordPhraseResult(
@@ -790,15 +767,14 @@ class _PhraseTrainerScreenState extends State<PhraseTrainerScreen> {
       _index = nextIdx;
       _inputCtrl.clear();
       _showHint = false;
-      _revealedRetell = false;
       _lastCorrect = null;
-      _isListening = false;
-      _spokenText = '';
-      _sttMessage = '';
     });
-    if (nextIdx < widget.phrases.length && widget.mode == PhraseTrainMode.dictation) {
-      final next = widget.phrases[nextIdx];
-      state.audio.speak(next.headword, playbackKey: 'phr_train:${next.id}');
+    if (nextIdx < widget.phrases.length) {
+      _focusNode.requestFocus();
+      if (widget.mode == PhraseTrainMode.dictation) {
+        final next = widget.phrases[nextIdx];
+        state.audio.speak(next.headword, playbackKey: 'phr_train:${next.id}');
+      }
     }
   }
 
@@ -848,7 +824,7 @@ class _PhraseTrainerScreenState extends State<PhraseTrainerScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.verified_rounded,
                         size: 64,
                         color: GlobalMeowColors.good,
@@ -887,7 +863,11 @@ class _PhraseTrainerScreenState extends State<PhraseTrainerScreen> {
     AppState state,
     WordEntry item,
   ) {
-    final tokens = item.headword.split(RegExp(r'\s+'));
+    final targetTokens = item.headword.trim().split(RegExp(r'\s+'));
+    final typedTokens = _inputCtrl.text.trim().isEmpty
+        ? const <String>[]
+        : _inputCtrl.text.trimLeft().split(RegExp(r'\s+'));
+    final prompt = _splitPrompt(item);
     final playKey = 'phr_train:${item.id}';
     final progress = widget.phrases.isEmpty
         ? 0.0
@@ -895,289 +875,282 @@ class _PhraseTrainerScreenState extends State<PhraseTrainerScreen> {
 
     return LCConstrainedBody(
       maxWidth: 640,
-      child: Padding(
+      child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 6, 18, 20),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(child: LCProgressBar(value: progress, height: 6)),
-                const SizedBox(width: 12),
-                Text(
-                  '$_index / ${widget.phrases.length}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: p.textSecondary,
-                  ),
+        children: [
+          Row(
+            children: [
+              Expanded(child: LCProgressBar(value: progress, height: 6)),
+              const SizedBox(width: 12),
+              Text(
+                '$_index / ${widget.phrases.length}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: p.textSecondary,
                 ),
-              ],
-            ),
-            const SizedBox(height: 22),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    LCCard(
-                      padding: const EdgeInsets.all(22),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.meaningZh,
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: p.text,
-                              height: 1.45,
-                            ),
-                          ),
-                          if (item.definitionEn.isNotEmpty && _showHint) ...[
-                            const SizedBox(height: 10),
-                            Text(
-                              item.definitionEn,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: p.textSecondary,
-                                height: 1.4,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 18),
-                          if (widget.mode == PhraseTrainMode.retelling)
-                            GestureDetector(
-                              onTap: () => setState(() => _revealedRetell = !_revealedRetell),
-                              child: Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  for (final t in tokens)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 9,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: _revealedRetell
-                                            ? p.primarySoft
-                                            : GlobalMeowColors.good.withValues(alpha: 0.85),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Text(
-                                        _revealedRetell ? t : ' ' * (t.length + 1),
-                                        style: TextStyle(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.w800,
-                                          color: _revealedRetell
-                                              ? p.primary
-                                              : Colors.transparent,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            )
-                          else ...[
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              children: [
-                                for (final t in tokens)
-                                  Text(
-                                    _showHint
-                                        ? '${t[0]}${'_' * (t.length - 1).clamp(1, 10)}'
-                                        : '_' * t.length.clamp(3, 10),
-                                    style: TextStyle(
-                                      fontSize: 20,
-                                      letterSpacing: 1.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: p.primary,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            TextField(
-                              controller: _inputCtrl,
-                              autofocus: true,
-                              textInputAction: TextInputAction.done,
-                              onSubmitted: (_) => _checkTypedAnswer(),
-                              decoration: InputDecoration(
-                                hintText: '请输入完整短语...',
-                                hintStyle: TextStyle(color: p.textMuted),
-                                filled: true,
-                                fillColor: p.surfaceAlt,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
-                                  borderSide: BorderSide(color: p.border),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
-                                  borderSide: BorderSide(color: p.border),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
-                                  borderSide: BorderSide(color: p.primary, width: 1.5),
-                                ),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              LCAudioChip(
-                                audio: state.audio,
-                                playbackKey: playKey,
-                                label: '播放发音',
-                                onTap: () => state.audio.speak(
-                                  item.headword,
-                                  playbackKey: playKey,
-                                ),
-                              ),
-                              const Spacer(),
-                              if (widget.mode != PhraseTrainMode.retelling)
-                                TextButton.icon(
-                                  onPressed: () => setState(() => _showHint = true),
-                                  icon: Icon(Icons.lightbulb_outline_rounded, size: 16, color: p.primary),
-                                  label: Text(
-                                    '提示',
-                                    style: TextStyle(
-                                      color: p.primary,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          if (_lastCorrect != null) ...[
-                            const SizedBox(height: 12),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: _lastCorrect!
-                                    ? GlobalMeowColors.good.withValues(alpha: 0.12)
-                                    : GlobalMeowColors.again.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                _lastCorrect!
-                                    ? '正确！${item.headword}'
-                                    : '正确答案：${item.headword}',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: _lastCorrect!
-                                      ? GlobalMeowColors.good
-                                      : GlobalMeowColors.again,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
+              ),
+            ],
+          ),
+          // Feedback banner placed at the TOP so the soft keyboard never covers it.
+          if (_lastCorrect != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: _lastCorrect!
+                    ? GlobalMeowColors.good.withValues(alpha: 0.14)
+                    : GlobalMeowColors.again.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _lastCorrect!
+                      ? GlobalMeowColors.good.withValues(alpha: 0.4)
+                      : GlobalMeowColors.again.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _lastCorrect!
+                        ? Icons.check_circle_rounded
+                        : Icons.error_rounded,
+                    size: 20,
+                    color: _lastCorrect!
+                        ? GlobalMeowColors.good
+                        : GlobalMeowColors.again,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _lastCorrect!
+                          ? '回答正确！${item.headword}'
+                          : '正确答案：${item.headword}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: _lastCorrect!
+                            ? GlobalMeowColors.good
+                            : GlobalMeowColors.again,
                       ),
                     ),
-                    if (widget.mode == PhraseTrainMode.retelling) ...[
-                      const SizedBox(height: 14),
-                      if (_spokenText.isNotEmpty)
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          margin: const EdgeInsets.only(bottom: 10),
-                          decoration: BoxDecoration(
-                            color: p.surfaceAlt,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: p.border),
-                          ),
-                          child: Text(
-                            '识别到：$_spokenText',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: p.textSecondary,
-                            ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          GestureDetector(
+            onTap: () => _focusNode.requestFocus(),
+            child: LCCard(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    prompt.promptZh,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: p.text,
+                      height: 1.45,
+                    ),
+                  ),
+                  if (item.definitionEn.isNotEmpty && _showHint) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      item.definitionEn,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: p.textSecondary,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  // Sentence + inline blanks filled live as the user types!
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    spacing: 6,
+                    runSpacing: 10,
+                    children: [
+                      if (prompt.hasSentence && prompt.prefix.trim().isNotEmpty)
+                        Text(
+                          prompt.prefix.trim(),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: p.text,
+                            height: 1.4,
                           ),
                         ),
-                      if (_sttMessage.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(
-                            _sttMessage,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: GlobalMeowColors.hard,
-                            ),
+                      for (var i = 0; i < targetTokens.length; i++)
+                        _buildBlankSlot(
+                          p: p,
+                          targetWord: targetTokens[i],
+                          typedWord: i < typedTokens.length ? typedTokens[i] : '',
+                          isActiveSlot: _lastCorrect == null &&
+                              i == (typedTokens.isEmpty ? 0 : (typedTokens.length - 1).clamp(0, targetTokens.length - 1)),
+                        ),
+                      if (prompt.hasSentence && prompt.suffix.trim().isNotEmpty)
+                        Text(
+                          prompt.suffix.trim(),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: p.text,
+                            height: 1.4,
                           ),
                         ),
-                      Center(
-                        child: Text(
-                          _isListening
-                              ? '正在聆听，请直接读出短语...'
-                              : (_revealedRetell ? '点击色块可重新遮挡' : '点击遮挡色块可查看提示，或点下方麦克风复述'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12.5, color: p.textMuted),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      LCAudioChip(
+                        audio: state.audio,
+                        playbackKey: playKey,
+                        label: '播放发音',
+                        onTap: () => state.audio.speak(
+                          item.headword,
+                          playbackKey: playKey,
+                        ),
+                      ),
+                      const Spacer(),
+                      TextButton.icon(
+                        onPressed: () => setState(() => _showHint = true),
+                        icon: Icon(
+                          Icons.lightbulb_outline_rounded,
+                          size: 16,
+                          color: p.primary,
+                        ),
+                        label: Text(
+                          '提示',
+                          style: TextStyle(
+                            color: p.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 10),
+                  // Single live input synced directly into the blanks above
+                  TextField(
+                    controller: _inputCtrl,
+                    focusNode: _focusNode,
+                    autofocus: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) {
+                      if (_lastCorrect == null) {
+                        _checkTypedAnswer();
+                      } else {
+                        _submitResult(_lastCorrect!);
+                      }
+                    },
+                    decoration: InputDecoration(
+                      hintText: targetTokens.length > 1
+                          ? '输入 ${targetTokens.length} 个词（空格分隔），实时填入上方横线'
+                          : '输入短语，实时填入上方横线',
+                      hintStyle: TextStyle(color: p.textMuted, fontSize: 13),
+                      filled: true,
+                      fillColor: p.surfaceAlt,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
+                        borderSide: BorderSide(color: p.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
+                        borderSide: BorderSide(color: p.border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(GlobalMeowRadii.lg),
+                        borderSide: BorderSide(color: p.primary, width: 1.5),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 12),
-            if (widget.mode == PhraseTrainMode.retelling)
-              Column(
-                children: [
-                  if (_lastCorrect == true)
-                    LCButton(
-                      label: '下一条',
-                      expanded: true,
-                      onPressed: () => _submitResult(true),
-                    )
-                  else ...[
-                    LCButton(
-                      label: _isListening ? '停止识别' : '点击开口复述（本地 STT）',
-                      icon: _isListening ? Icons.stop_rounded : Icons.mic_rounded,
-                      expanded: true,
-                      onPressed: _toggleListening,
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: LCButton(
-                            label: '流利复述',
-                            variant: LCButtonVariant.secondary,
-                            onPressed: () => _submitResult(true),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: LCButton(
-                            label: '无法复述',
-                            variant: LCButtonVariant.secondary,
-                            onPressed: () => _submitResult(false),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              )
-            else if (_lastCorrect == null)
-              LCButton(
-                label: '检查答案',
-                expanded: true,
-                onPressed: _checkTypedAnswer,
-              )
-            else
-              LCButton(
-                label: '下一条',
-                expanded: true,
-                onPressed: () => _submitResult(_lastCorrect!),
-              ),
-          ],
+          ),
+          const SizedBox(height: 14),
+          if (_lastCorrect == null)
+            LCButton(
+              label: '检查答案',
+              expanded: true,
+              onPressed: _checkTypedAnswer,
+            )
+          else
+            LCButton(
+              label: '下一条',
+              expanded: true,
+              onPressed: () => _submitResult(_lastCorrect!),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBlankSlot({
+    required GlobalMeowPalette p,
+    required String targetWord,
+    required String typedWord,
+    required bool isActiveSlot,
+  }) {
+    final minWidth = (targetWord.length * 11.5).clamp(48.0, 140.0);
+    final wordOk = _lastCorrect == null
+        ? null
+        : _normalize(typedWord) == _normalize(targetWord);
+
+    final Color lineColor = wordOk == true
+        ? GlobalMeowColors.good
+        : wordOk == false
+            ? GlobalMeowColors.again
+            : isActiveSlot
+                ? p.primary
+                : p.textMuted;
+
+    final String display;
+    final Color textColor;
+    if (typedWord.isNotEmpty) {
+      display = typedWord;
+      textColor = wordOk == true
+          ? GlobalMeowColors.good
+          : wordOk == false
+              ? GlobalMeowColors.again
+              : p.text;
+    } else if (_showHint && targetWord.isNotEmpty) {
+      display = targetWord[0];
+      textColor = p.primary.withValues(alpha: 0.7);
+    } else {
+      display = '';
+      textColor = p.text;
+    }
+
+    return Container(
+      constraints: BoxConstraints(minWidth: minWidth),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: lineColor,
+            width: isActiveSlot || wordOk != null ? 2.2 : 1.5,
+          ),
+        ),
+      ),
+      child: Text(
+        display,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          color: textColor,
         ),
       ),
     );

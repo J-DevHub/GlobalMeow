@@ -12,7 +12,7 @@ class GlobalMeowDatabase {
   static const String _userDbName = 'globalmeow.db';
   static const String _dictDbName = 'dict_en.db';
   static const int _userDbVersion = 1;
-  static const int _dictBundleVersion = 6; // Bump whenever assets/data/dict_en.db.gz updates
+  static const int _dictBundleVersion = 7; // Bump whenever assets/data/dict_en.db.gz updates
   static const String allMixBookId = 'allmix';
   static const String phraseMixBookId = 'phrase_allmix';
 
