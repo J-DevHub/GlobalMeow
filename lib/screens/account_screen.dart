@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../design_system/design_system.dart';
 import '../state/app_state.dart';
+import '../widgets/legal_doc_dialog.dart';
 
 class AccountScreen extends StatefulWidget {
   /// When true, renders as the full-screen VIP access gate (no back button).
@@ -21,6 +23,7 @@ class _AccountScreenState extends State<AccountScreen> {
   int _mode = 0;
   bool _busy = false;
   bool _obscurePass = true;
+  bool _agreedPrivacy = false;
   int _cooldown = 0;
   Timer? _timer;
 
@@ -101,6 +104,10 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Future<void> _submitAuth(AppState state) async {
     if (_busy) return;
+    if ((_mode == 0 || _mode == 1) && !_agreedPrivacy) {
+      _toast('请先阅读并勾选同意《隐私政策》');
+      return;
+    }
     setState(() => _busy = true);
     try {
       if (_mode == 0) {
@@ -433,6 +440,144 @@ class _AccountScreenState extends State<AccountScreen> {
     keyCtrl.dispose();
   }
 
+  Future<void> _showDeleteAccountDialog(AppState state) async {
+    bool deleting = false;
+    String? dialogError;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final p = GlobalMeowPalette.of(ctx);
+            return AlertDialog(
+              backgroundColor: p.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(GlobalMeowRadii.xl),
+              ),
+              title: Row(
+                children: [
+                  const Icon(Icons.warning_amber_rounded, color: GlobalMeowColors.again, size: 24),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '确认永久删除账号？',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: p.text,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 390,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: GlobalMeowColors.again.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(GlobalMeowRadii.md),
+                        border: Border.all(
+                          color: GlobalMeowColors.again.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        '删除账号后，服务端将立即且永久清除您的全部信息，包括账号资料、云端同步进度以及已开通的会员权益信息，均不可恢复。请您谨慎确认！',
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.55,
+                          fontWeight: FontWeight.w600,
+                          color: p.text,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text.rich(
+                      TextSpan(
+                        style: TextStyle(fontSize: 12.5, color: p.textMuted, height: 1.5),
+                        children: [
+                          const TextSpan(text: '了解详细清除范围与规则，请点击查看 '),
+                          TextSpan(
+                            text: '《账号删除说明》',
+                            style: TextStyle(
+                              color: p.primary,
+                              fontWeight: FontWeight.w700,
+                              decoration: TextDecoration.underline,
+                              decorationColor: p.primary,
+                            ),
+                            recognizer: TapGestureRecognizer()
+                              ..onTap = () {
+                                showLegalDocDialog(
+                                  ctx,
+                                  title: '《账号删除说明》',
+                                  isDeletion: true,
+                                );
+                              },
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (dialogError != null && dialogError!.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        dialogError!,
+                        style: const TextStyle(fontSize: 12, color: GlobalMeowColors.again),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actionsPadding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+              actions: [
+                TextButton(
+                  onPressed: deleting ? null : () => Navigator.of(ctx).pop(),
+                  child: const Text('取消'),
+                ),
+                LCButton(
+                  label: deleting ? '正在清除...' : '确认永久删除',
+                  variant: LCButtonVariant.danger,
+                  loading: deleting,
+                  onPressed: deleting
+                      ? null
+                      : () async {
+                          setDialogState(() {
+                            deleting = true;
+                            dialogError = null;
+                          });
+                          try {
+                            await state.cloud.deleteAccount();
+                            state.onAuthChanged();
+                            if (ctx.mounted) {
+                              Navigator.of(ctx).pop();
+                            }
+                            _toast('账号及云端所有数据已永久清除');
+                            if (mounted && !widget.isGate && Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setDialogState(() {
+                                deleting = false;
+                                dialogError = '$e';
+                              });
+                            }
+                          }
+                        },
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = GlobalMeowPalette.of(context);
@@ -567,6 +712,60 @@ class _AccountScreenState extends State<AccountScreen> {
                           ),
                         ),
                       ),
+                      if (_mode == 0 || _mode == 1) ...[
+                        const SizedBox(height: 14),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: Checkbox(
+                                value: _agreedPrivacy,
+                                activeColor: p.primary,
+                                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                onChanged: _busy
+                                    ? null
+                                    : (v) => setState(() => _agreedPrivacy = v ?? false),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text.rich(
+                                TextSpan(
+                                  style: TextStyle(fontSize: 12.5, color: p.textMuted, height: 1.4),
+                                  children: [
+                                    TextSpan(
+                                      text: '我已阅读并同意 ',
+                                      recognizer: TapGestureRecognizer()
+                                        ..onTap = _busy
+                                            ? null
+                                            : () => setState(() => _agreedPrivacy = !_agreedPrivacy),
+                                    ),
+                                    TextSpan(
+                                      text: '《隐私政策》',
+                                      style: TextStyle(
+                                        color: p.primary,
+                                        fontWeight: FontWeight.w700,
+                                        decoration: TextDecoration.underline,
+                                        decorationColor: p.primary,
+                                      ),
+                                      recognizer: TapGestureRecognizer()
+                                        ..onTap = () {
+                                          showLegalDocDialog(
+                                            context,
+                                            title: '《隐私政策》',
+                                            isDeletion: false,
+                                          );
+                                        },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       LCButton(
                         label: _mode == 0 ? '登录' : (_mode == 1 ? '注册并登录' : '重置密码'),
@@ -732,13 +931,73 @@ class _AccountScreenState extends State<AccountScreen> {
                 const SizedBox(height: 16),
                 LCButton(
                   label: '退出登录',
-                  variant: LCButtonVariant.danger,
+                  variant: LCButtonVariant.secondary,
                   expanded: true,
                   onPressed: () async {
                     await state.cloud.logout();
                     state.onAuthChanged();
                     _toast('已退出登录');
                   },
+                ),
+
+                const SizedBox(height: 20),
+                LCCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.delete_forever_rounded, size: 18, color: GlobalMeowColors.again),
+                          const SizedBox(width: 6),
+                          Text(
+                            '注销与删除账号',
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: p.text,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text.rich(
+                        TextSpan(
+                          style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.5),
+                          children: [
+                            const TextSpan(
+                              text: '删除账号将永久清除您的账号资料、云端学习进度及会员权益且无法恢复。操作前请查阅 ',
+                            ),
+                            TextSpan(
+                              text: '《账号删除说明》',
+                              style: TextStyle(
+                                color: p.primary,
+                                fontWeight: FontWeight.w700,
+                                decoration: TextDecoration.underline,
+                                decorationColor: p.primary,
+                              ),
+                              recognizer: TapGestureRecognizer()
+                                ..onTap = () {
+                                  showLegalDocDialog(
+                                    context,
+                                    title: '《账号删除说明》',
+                                    isDeletion: true,
+                                  );
+                                },
+                            ),
+                            const TextSpan(text: '。'),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      LCButton(
+                        label: '永久删除账号',
+                        variant: LCButtonVariant.danger,
+                        expanded: true,
+                        onPressed: _busy ? null : () => _showDeleteAccountDialog(state),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ],

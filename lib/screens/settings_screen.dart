@@ -6,6 +6,7 @@ import '../domain/tts_provider.dart';
 import '../services/google_tts_service.dart';
 import '../services/updater_service.dart';
 import '../state/app_state.dart';
+import '../widgets/legal_doc_dialog.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -1454,7 +1455,7 @@ class _AboutSettingsPageState extends State<_AboutSettingsPage> {
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
           child: Column(
             children: [
-              if (UpdaterService.enableSelfUpdate)
+              if (UpdaterService.enableSelfUpdate) ...[
                 _SettingsNavTile(
                   icon: Icons.system_update_rounded,
                   title: '检查版本更新',
@@ -1468,6 +1469,31 @@ class _AboutSettingsPageState extends State<_AboutSettingsPage> {
                       : null,
                   onTap: _checkForUpdates,
                 ),
+                const Divider(indent: 58),
+              ],
+              _SettingsNavTile(
+                icon: Icons.privacy_tip_rounded,
+                iconColor: const Color(0xFF4F46E5),
+                title: '《隐私政策》',
+                subtitle: '实时获取服务端最新隐私与数据保护说明',
+                onTap: () => showLegalDocDialog(
+                  context,
+                  title: '《隐私政策》',
+                  isDeletion: false,
+                ),
+              ),
+              const Divider(indent: 58),
+              _SettingsNavTile(
+                icon: Icons.manage_accounts_rounded,
+                iconColor: GlobalMeowColors.again,
+                title: '《账号删除说明》',
+                subtitle: '查看账号注销流程与数据清除范围',
+                onTap: () => showLegalDocDialog(
+                  context,
+                  title: '《账号删除说明》',
+                  isDeletion: true,
+                ),
+              ),
             ],
           ),
         ),

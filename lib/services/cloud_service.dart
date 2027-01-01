@@ -3,6 +3,26 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+class CloudLegalDocs {
+  final String privacyPolicy;
+  final String accountDeletion;
+  final String updatedAt;
+
+  const CloudLegalDocs({
+    required this.privacyPolicy,
+    required this.accountDeletion,
+    this.updatedAt = '',
+  });
+
+  factory CloudLegalDocs.fromJson(Map<String, dynamic> json) {
+    return CloudLegalDocs(
+      privacyPolicy: (json['privacyPolicy'] ?? '').toString(),
+      accountDeletion: (json['accountDeletion'] ?? '').toString(),
+      updatedAt: (json['updatedAt'] ?? '').toString(),
+    );
+  }
+}
+
 class CloudSubscription {
   final String planCode;
   final String status;
@@ -537,6 +557,18 @@ class CloudService {
       }
     } catch (_) {}
     await _clearSession();
+  }
+
+  /// 永久删除当前账号及服务端全部关联数据（账号信息、云端同步进度、会员权益等）。
+  Future<void> deleteAccount() async {
+    await _request('DELETE', '$appPrefix/me', auth: true);
+    await _clearSession();
+  }
+
+  /// 从服务端动态拉取本应用的《隐私政策》与《账号删除说明》。
+  Future<CloudLegalDocs> fetchLegalDocs() async {
+    final data = await _request('GET', '$appPrefix/legal', auth: false);
+    return CloudLegalDocs.fromJson(data);
   }
 
   Future<CloudUser> fetchMe() async {
