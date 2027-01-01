@@ -1,9 +1,11 @@
 name: Release GlobalMeow Android
 
 on:
-  push:
-    tags:
-      - 'v*'
+  # APK GitHub Release auto-trigger disabled (Google Play AAB workflow is primary).
+  # To re-enable automatic APK releases on v* tags, uncomment the block below:
+  # push:
+  #   tags:
+  #     - 'v*'
   workflow_dispatch:
     inputs:
       tag_name:
