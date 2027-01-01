@@ -1,4 +1,4 @@
-package app.globalmeow.app
+package top.cccg.globalmeow
 
 import android.content.ComponentName
 import android.content.Intent

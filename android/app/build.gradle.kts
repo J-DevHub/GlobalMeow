@@ -28,7 +28,7 @@ val hasReleaseSigning =
         file(releaseStoreFilePath).exists()
 
 android {
-    namespace = "app.globalmeow.app"
+    namespace = "top.cccg.globalmeow"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -38,7 +38,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.globalmeow.app"
+        applicationId = "top.cccg.globalmeow"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

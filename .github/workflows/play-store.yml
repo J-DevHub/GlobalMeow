@@ -116,7 +116,7 @@ jobs:
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: app.globalmeow.app
+          packageName: top.cccg.globalmeow
           releaseFiles: ${{ env.aab_path }}
           track: ${{ inputs.track }}
           status: completed
